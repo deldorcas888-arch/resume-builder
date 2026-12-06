@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PNG CV Studio | Resume Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="app-bar">
+      <div class="brand-lockup">
+        <img class="png-flag" src="assets/papua-new-guinea-flag.jpg" alt="Papua New Guinea flag">
+        <img class="bird-emblem" src="assets/bird-of-paradise.jpg" alt="" aria-hidden="true">
+        <div class="brand">
+          <p class="eyebrow">Papua New Guinea · CV & Resume Studio</p>
+          <h1>Your skills. Your story. Your next step.</h1>
+          <p class="brand-tagline">A professional CV builder for Papua New Guinea and wherever opportunity takes you.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="accent-control">
+          Template accent
+          <input type="color" id="accent" value="#ce1126" aria-label="Accent color">
+        </label>
+        <button type="button" id="example" class="ghost">Load example</button>
+        <button type="button" id="reset" class="ghost">Clear</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+    <form id="editor" class="editor" autocomplete="off">
+      <div class="editor-intro">
+        <p class="eyebrow">Your details</p>
+        <h2>Let's start with the basics</h2>
+        <p>Create a CV that reflects your experience and goals. Your details update every template as you type.</p>
+      </div>
+
+      <section class="block">
+        <h2>1. How can employers reach you?</h2>
+        <div class="grid">
+          <label>What is your full name? <input name="fullName" data-profile autocomplete="name"></label>
+          <label>What role are you looking for? <input name="headline" data-profile placeholder="Information Systems Graduate"></label>
+          <label>What is your email address? <input name="email" data-profile type="email" autocomplete="email"></label>
+          <label>What is your phone number? <input name="phone" data-profile autocomplete="tel"></label>
+          <label>Where are you based? <input name="location" data-profile placeholder="Lae, Papua New Guinea"></label>
+          <label>Website or LinkedIn <input name="website" data-profile placeholder="linkedin.com/in/your-name"></label>
+        </div>
+        <div class="photo-upload">
+          <label for="profile-photo">Add an ID or profile photo <span>(optional)</span></label>
+          <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <p id="photo-status" class="photo-status" aria-live="polite">A clear, professional headshot works best. Photo expectations vary by country and employer. Photos are resized on this device and saved in this browser only; ATS Friendly stays photo-free.</p>
+          <button type="button" id="remove-photo" class="text-btn remove-photo" disabled>Remove photo</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>2. What should employers know about you?</h2>
+        <label class="stack">
+          Write a concise, role-focused professional summary
+          <textarea name="summary" data-profile rows="4" placeholder="Summarize your experience, strongest relevant skills, and the value you bring to your target role."></textarea>
+        </label>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>3. Where have you worked or volunteered?</h2>
+          <button type="button" id="add-experience" class="text-btn">Add experience</button>
+        </div>
+        <p class="field-help">Add your most recent role first. Lead each highlight with an action and include truthful results or numbers where you can.</p>
+        <div id="experience-list"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>4. What projects show your skills?</h2>
+          <button type="button" id="add-project" class="text-btn">Add project</button>
+        </div>
+        <p class="field-help">Include class, community, or personal projects that relate to your target role.</p>
+        <div id="project-list"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>5. What have you studied?</h2>
+          <button type="button" id="add-education" class="text-btn">Add education</button>
+        </div>
+        <p class="field-help">List your most recent qualification first.</p>
+        <div id="education-list"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>6. What certifications or training have you completed?</h2>
+          <button type="button" id="add-certification" class="text-btn">Add certification</button>
+        </div>
+        <div id="certification-list"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>7. Who can employers contact for a reference?</h2>
+          <button type="button" id="add-reference" class="text-btn">Add reference</button>
+        </div>
+        <p class="field-help">Add only people who have agreed to speak for you.</p>
+        <div id="reference-list"></div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <h2>8. Which languages do you speak?</h2>
+          <button type="button" id="add-language" class="text-btn">Add language</button>
+        </div>
+        <p class="field-help">Include languages such as Tok Pisin, English, Hiri Motu, or your community languages.</p>
+        <div id="language-list"></div>
+      </section>
+
+      <section class="block">
+        <h2>9. What skills do you bring?</h2>
+        <label class="stack">
+          List relevant technical and people skills, separated by commas
+          <textarea name="skills" id="skills" rows="3" placeholder="IT support, networking, communication, teamwork"></textarea>
+        </label>
+      </section>
+
+      <section class="block">
+        <h2>10. Tailor your CV to a job description</h2>
+        <p class="field-help">Paste a job ad to spot terms you may want to address. This local checklist is only a writing aid, not an ATS score; include a term only if it truthfully reflects your experience.</p>
+        <label class="stack" for="job-description">
+          Job description
+          <textarea id="job-description" rows="5" placeholder="Paste the role description here. It is analyzed in this browser and is not saved with your CV."></textarea>
+        </label>
+        <p id="keyword-summary" class="helper-status" aria-live="polite">Add a job description to see relevant terms to review.</p>
+        <ul id="keyword-suggestions" class="keyword-list"></ul>
+      </section>
+
+      <section class="block quality-block">
+        <h2>Resume coverage checklist</h2>
+        <p class="field-help">A practical completeness check, not a hiring or ATS score.</p>
+        <p id="quality-summary" class="helper-status" aria-live="polite"></p>
+        <ul id="quality-checklist" class="quality-list"></ul>
+      </section>
+    </form>
+
+    <section class="preview-pane" aria-label="Resume template gallery">
+      <div class="preview-heading">
+        <div>
+          <p class="eyebrow">Template gallery</p>
+          <h2>Pick a design and make it yours</h2>
+          <p class="preview-help">Preview each style with your details. Select one, then customize its accent color.</p>
+        </div>
+        <span class="price-tag">PGK 30</span>
+      </div>
+
+      <div class="preview-grid">
+        <article class="preview-option is-selected" data-option="ats">
+          <div class="option-heading">
+            <div>
+              <h3>ATS Friendly</h3>
+              <p>Clean, one-column layout for job portals.</p>
+            </div>
+            <button type="button" class="select-template" data-select-template="ats" aria-pressed="true">Selected</button>
+          </div>
+          <div class="paper-frame"><div id="paper-ats" class="paper template-ats"></div></div>
+        </article>
+
+        <article class="preview-option" data-option="modern">
+          <div class="option-heading">
+            <div>
+              <h3>Modern</h3>
+              <p>Fresh color with a quick-scan sidebar.</p>
+            </div>
+            <button type="button" class="select-template" data-select-template="modern" aria-pressed="false">Select</button>
+          </div>
+          <div class="paper-frame"><div id="paper-modern" class="paper template-modern"></div></div>
+        </article>
+
+        <article class="preview-option" data-option="executive">
+          <div class="option-heading">
+            <div>
+              <h3>Executive</h3>
+              <p>Polished typography and a refined header.</p>
+            </div>
+            <button type="button" class="select-template" data-select-template="executive" aria-pressed="false">Select</button>
+          </div>
+          <div class="paper-frame"><div id="paper-executive" class="paper template-executive"></div></div>
+        </article>
+
+        <article class="preview-option" data-option="creative">
+          <div class="option-heading">
+            <div>
+              <h3>Creative</h3>
+              <p>Bold header and a distinctive two-column layout.</p>
+            </div>
+            <button type="button" class="select-template" data-select-template="creative" aria-pressed="false">Select</button>
+          </div>
+          <div class="paper-frame"><div id="paper-creative" class="paper template-creative"></div></div>
+        </article>
+
+      </div>
+
+      <div class="download-panel">
+        <div>
+          <strong id="selection-label">ATS Friendly selected</strong>
+          <p id="payment-note">Payment is a prototype only. NBC/CellMoni destinations and secure payment verification are not configured, so paid PDF export is unavailable.</p>
+        </div>
+        <div class="download-actions">
+          <button type="button" id="print" class="ghost" disabled>PDF export unavailable</button>
+          <button type="button" id="checkout" class="primary">Download PDF</button>
+        </div>
+      </div>
+    </section>
+    </main>
+  </div>
+
+  <dialog id="payment-modal" class="payment-modal" aria-labelledby="payment-title">
+    <div class="payment-modal-header">
+      <div>
+        <p class="eyebrow">Payment setup preview</p>
+        <h2 id="payment-title">Unlock your PDF</h2>
+      </div>
+      <button type="button" id="close-payment-modal" class="modal-close" aria-label="Close payment dialog">&times;</button>
+    </div>
+
+    <p class="prototype-warning"><strong>Prototype only.</strong> Do not send money using this sample code. There is no registered payment request or payment verification yet, and PDF export remains locked.</p>
+
+    <div class="payment-summary">
+      <span>Selected design</span><strong id="payment-template">ATS Friendly</strong>
+      <span>Amount</span><strong>PGK 30</strong>
+    </div>
+
+    <section class="reference-card" aria-label="Sample payment reference">
+      <span>Sample reference (not registered)</span>
+      <code id="payment-reference">CV-0000</code>
+      <p>A real reference must be issued and recorded by the payment server to be unique and verifiable.</p>
+    </section>
+
+    <section class="payment-destinations">
+      <h3>Payment instructions (placeholders)</h3>
+      <p><strong>NBC Bank:</strong> Merchant/account details will be configured before launch.</p>
+      <p><strong>Digicel CellMoni:</strong> Merchant number will be configured before launch.</p>
+      <p>In production, use the issued reference with your transfer so an administrator can confirm the payment.</p>
+    </section>
+
+    <section class="unlock-preview">
+      <h3>Payment verification and unlock</h3>
+      <label for="unlock-pin">6-digit unlock PIN</label>
+      <input id="unlock-pin" inputmode="numeric" autocomplete="one-time-code" placeholder="Available after backend setup" disabled>
+      <button type="button" class="primary" disabled>Verify and download PDF</button>
+      <p>Manual approval and PIN validation will be server-side. No admin approval page or unlock service is active yet.</p>
+    </section>
+  </dialog>
+
+  <dialog id="template-modal" class="template-modal" aria-labelledby="template-modal-title">
+    <div class="template-modal-header">
+      <div>
+        <p class="eyebrow">Selected design</p>
+        <h2 id="template-modal-title">ATS Friendly</h2>
+      </div>
+      <button type="button" id="close-template-modal" class="modal-close" aria-label="Close template preview">&times;</button>
+    </div>
+    <div class="template-modal-toolbar">
+      <button type="button" id="previous-template" class="ghost" aria-label="Previous template">Previous</button>
+      <button type="button" id="next-template" class="ghost" aria-label="Next template">Next</button>
+      <span id="template-modal-status"></span>
+      <button type="button" id="modal-print" class="primary">Pay to print</button>
+    </div>
+    <div class="template-modal-body">
+      <div id="template-modal-paper" class="paper"></div>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

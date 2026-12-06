@@ -1,0 +1,858 @@
+const STORAGE_KEY = "resume-studio-v1";
+
+const editor = document.querySelector("#editor");
+const TEMPLATE_NAMES = {
+  ats: "ATS Friendly",
+  modern: "Modern",
+  executive: "Executive",
+  creative: "Creative"
+};
+const papers = Object.fromEntries(
+  Object.keys(TEMPLATE_NAMES).map((template) => [template, document.querySelector(`#paper-${template}`)])
+);
+const accentInput = document.querySelector("#accent");
+const accentControl = document.querySelector(".accent-control");
+const photoInput = document.querySelector("#profile-photo");
+const photoStatus = document.querySelector("#photo-status");
+const removePhotoButton = document.querySelector("#remove-photo");
+const paymentModal = document.querySelector("#payment-modal");
+const templateModal = document.querySelector("#template-modal");
+const templateModalTitle = document.querySelector("#template-modal-title");
+const templateModalPaper = document.querySelector("#template-modal-paper");
+const templateModalStatus = document.querySelector("#template-modal-status");
+const demoPaymentReferences = new Set();
+let photoImportVersion = 0;
+
+const savedState = loadState();
+let state = normalizeState(savedState);
+if (savedState === null || (!state.resumeWasCleared && !hasResumeData(state))) {
+  state = normalizeState(exampleState("modern"));
+  saveState();
+}
+if (!TEMPLATE_NAMES[state.template]) state.template = "ats";
+
+function hasResumeData(candidate) {
+  const profileHasContent = Object.values(candidate.profile)
+    .some((value) => String(value ?? "").trim());
+  const entriesHaveContent = ["experience", "projects", "education", "certifications", "references", "languages"]
+    .some((sectionName) => candidate[sectionName].some((entry) => (
+      entry && typeof entry === "object" &&
+      Object.entries(entry).some(([key, value]) => key !== "id" && String(value ?? "").trim())
+    )));
+  return profileHasContent || String(candidate.skills ?? "").trim() !== "" || entriesHaveContent;
+}
+
+function blankState() {
+  return {
+    template: "ats",
+    accent: "#ce1126",
+    showDemoPortrait: false,
+    resumeWasCleared: false,
+    profile: {
+      fullName: "",
+      headline: "",
+      email: "",
+      phone: "",
+      location: "",
+      website: "",
+      photoDataUrl: "",
+      summary: ""
+    },
+    experience: [],
+    projects: [],
+    education: [],
+    certifications: [],
+    references: [],
+    languages: [],
+    skills: ""
+  };
+}
+
+function normalizeState(saved) {
+  const defaults = blankState();
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
+  return {
+    ...defaults,
+    ...saved,
+    showDemoPortrait: saved.showDemoPortrait === true,
+    resumeWasCleared: saved.resumeWasCleared === true,
+    profile: {
+      ...defaults.profile,
+      ...(saved.profile && typeof saved.profile === "object" && !Array.isArray(saved.profile) ? saved.profile : {})
+    },
+    experience: Array.isArray(saved.experience) ? saved.experience : [],
+    projects: Array.isArray(saved.projects) ? saved.projects : [],
+    education: Array.isArray(saved.education) ? saved.education : [],
+    certifications: Array.isArray(saved.certifications) ? saved.certifications : [],
+    references: Array.isArray(saved.references) ? saved.references : [],
+    languages: Array.isArray(saved.languages) ? saved.languages : []
+  };
+}
+
+function exampleState(template = state.template || "ats") {
+  return {
+    template,
+    accent: state.accent || "#ce1126",
+    showDemoPortrait: true,
+    resumeWasCleared: false,
+    profile: {
+      fullName: "Miriam Kila",
+      headline: "Information Technology Graduate",
+      email: "miriam.kila@example.com",
+      phone: "",
+      location: "Port Moresby, Papua New Guinea",
+      website: "",
+      summary: "Information Technology graduate with practical experience supporting digital services and helping people solve everyday technology problems. Seeking an opportunity to contribute, learn, and grow."
+    },
+    experience: [
+      {
+        id: uid(),
+        role: "ICT Support Volunteer",
+        company: "Community Learning Centre",
+        location: "Port Moresby",
+        start: "Sep 2025",
+        end: "Present",
+        bullets: "Helped learners use computers and online learning tools\nPrepared simple setup guides and resolved common technical issues"
+      }
+    ],
+    projects: [],
+    education: [
+      {
+        id: uid(),
+        school: "University of Papua New Guinea",
+        credential: "Bachelor of Information Technology",
+        start: "2022",
+        end: "2025",
+        detail: "Relevant coursework: information systems, networking, and web development"
+      }
+    ],
+    certifications: [],
+    references: [
+      {
+        id: uid(),
+        name: "Ms. Helen Tovia",
+        relationship: "Lecturer",
+        organization: "University of Papua New Guinea",
+        email: "helen.tovia@example.com",
+        phone: ""
+      }
+    ],
+    languages: [],
+    skills: "IT support, Microsoft 365, networking basics, communication, teamwork"
+  };
+}
+
+function uid() {
+  return Math.random().toString(36).slice(2, 9);
+}
+
+function createDemoPaymentReference() {
+  if (demoPaymentReferences.size >= 10000) demoPaymentReferences.clear();
+  const randomValue = new Uint32Array(1);
+  window.crypto.getRandomValues(randomValue);
+  let suffix = randomValue[0] % 10000;
+  while (demoPaymentReferences.has(suffix)) suffix = (suffix + 1) % 10000;
+  demoPaymentReferences.add(suffix);
+  return `CV-${String(suffix).padStart(4, "0")}`;
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function esc(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function lines(value) {
+  return String(value ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function skillList(value) {
+  return String(value ?? "")
+    .split(",")
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+}
+
+function contactLine(profile) {
+  return [profile.email, profile.phone, profile.location, profile.website]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" | ");
+}
+
+function renderLists() {
+  document.querySelector("#experience-list").innerHTML = state.experience.map((job) => `
+    <article class="entry" data-kind="experience" data-id="${job.id}">
+      <div class="grid">
+        <label>Role <input name="role" value="${esc(job.role)}"></label>
+        <label>Organization <input name="company" value="${esc(job.company)}"></label>
+        <label>Start <input name="start" value="${esc(job.start)}" placeholder="Sep 2025"></label>
+        <label>End <input name="end" value="${esc(job.end)}" placeholder="Present"></label>
+      </div>
+      <label class="stack">Location <input name="location" value="${esc(job.location)}"></label>
+      <label class="stack">Highlights, one per line
+        <textarea name="bullets" rows="4" placeholder="Action + task + result; include specific evidence where accurate.">${esc(job.bullets)}</textarea>
+      </label>
+      <button type="button" class="text-btn remove" data-remove="experience">Remove</button>
+    </article>
+  `).join("");
+
+  document.querySelector("#project-list").innerHTML = state.projects.map((project) => `
+    <article class="entry" data-kind="projects" data-id="${project.id}">
+      <div class="grid">
+        <label>Project name <input name="name" value="${esc(project.name)}"></label>
+        <label>Date or period <input name="date" value="${esc(project.date)}" placeholder="2025"></label>
+      </div>
+      <label class="stack">Link (optional) <input name="link" value="${esc(project.link)}" placeholder="github.com/your-project"></label>
+      <label class="stack">What did you build or contribute?
+        <textarea name="details" rows="3" placeholder="Your contribution, relevant tools, and result.">${esc(project.details)}</textarea>
+      </label>
+      <button type="button" class="text-btn remove" data-remove="projects">Remove</button>
+    </article>
+  `).join("");
+
+  document.querySelector("#education-list").innerHTML = state.education.map((school) => `
+    <article class="entry" data-kind="education" data-id="${school.id}">
+      <div class="grid">
+        <label>School <input name="school" value="${esc(school.school)}"></label>
+        <label>Credential <input name="credential" value="${esc(school.credential)}" placeholder="B.S. Computer Science"></label>
+        <label>Start <input name="start" value="${esc(school.start)}"></label>
+        <label>End <input name="end" value="${esc(school.end)}"></label>
+      </div>
+      <label class="stack">Detail <input name="detail" value="${esc(school.detail)}" placeholder="Coursework, honors, or GPA"></label>
+      <button type="button" class="text-btn remove" data-remove="education">Remove</button>
+    </article>
+  `).join("");
+
+  document.querySelector("#certification-list").innerHTML = state.certifications.map((certification) => `
+    <article class="entry" data-kind="certifications" data-id="${certification.id}">
+      <div class="grid">
+        <label>Certification or training <input name="title" value="${esc(certification.title)}"></label>
+        <label>Issuing organization <input name="issuer" value="${esc(certification.issuer)}"></label>
+        <label>Date earned <input name="date" value="${esc(certification.date)}" placeholder="2025"></label>
+      </div>
+      <button type="button" class="text-btn remove" data-remove="certifications">Remove</button>
+    </article>
+  `).join("");
+
+  document.querySelector("#reference-list").innerHTML = state.references.map((reference) => `
+    <article class="entry" data-kind="references" data-id="${reference.id}">
+      <div class="grid">
+        <label>Reference name <input name="name" value="${esc(reference.name)}"></label>
+        <label>Relationship <input name="relationship" value="${esc(reference.relationship)}" placeholder="Manager, lecturer, supervisor"></label>
+        <label>Organization <input name="organization" value="${esc(reference.organization)}"></label>
+        <label>Email <input name="email" value="${esc(reference.email)}" type="email"></label>
+        <label>Phone <input name="phone" value="${esc(reference.phone)}" autocomplete="tel"></label>
+      </div>
+      <button type="button" class="text-btn remove" data-remove="references">Remove</button>
+    </article>
+  `).join("");
+
+  document.querySelector("#language-list").innerHTML = state.languages.map((language) => `
+    <article class="entry" data-kind="languages" data-id="${language.id}">
+      <div class="grid">
+        <label>Language <input name="name" value="${esc(language.name)}"></label>
+        <label>Proficiency <input name="proficiency" value="${esc(language.proficiency)}" placeholder="Fluent, conversational, basic"></label>
+      </div>
+      <button type="button" class="text-btn remove" data-remove="languages">Remove</button>
+    </article>
+  `).join("");
+}
+
+function fillProfile() {
+  for (const input of editor.querySelectorAll("[data-profile]")) {
+    input.value = state.profile[input.name] ?? "";
+  }
+  const hasPhoto = Boolean(state.profile.photoDataUrl);
+  photoStatus.textContent = hasPhoto
+    ? "Photo ready and saved in this browser. Photo expectations vary by country and employer; ATS Friendly stays photo-free."
+    : state.showDemoPortrait
+      ? "The Modern example uses initials as a portrait placeholder. Add your own photo to personalize it; ATS Friendly stays photo-free."
+      : "A clear, professional headshot works best. Photo expectations vary by country and employer. Photos are resized on this device and saved in this browser only; ATS Friendly stays photo-free.";
+  removePhotoButton.disabled = !hasPhoto;
+  document.querySelector("#skills").value = state.skills;
+  accentInput.value = state.accent;
+  for (const option of document.querySelectorAll(".preview-option")) {
+    const selected = option.dataset.option === state.template;
+    option.classList.toggle("is-selected", selected);
+    const button = option.querySelector(".select-template");
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+    button.textContent = selected ? "Selected" : "Select";
+  }
+  accentControl.classList.toggle("is-disabled", state.template === "ats");
+  accentInput.disabled = state.template === "ats";
+  document.querySelector("#selection-label").textContent = `${TEMPLATE_NAMES[state.template]} selected`;
+  document.documentElement.style.setProperty("--accent", state.accent);
+}
+
+function section(title, body) {
+  if (!body) return "";
+  return `<section class="section"><h3>${title}</h3>${body}</section>`;
+}
+
+function experienceHtml() {
+  return state.experience.map((job) => {
+    const bullets = lines(job.bullets);
+    const where = [job.company, job.location].filter(Boolean).join(", ");
+    const dates = [job.start, job.end].filter(Boolean).join(" – ");
+    if (!job.role && !where && !dates && bullets.length === 0) return "";
+    return `
+      <article class="job">
+        <div class="job-top">
+          <div>
+            <strong>${esc(job.role || "Role")}</strong>
+            ${where ? `<div>${esc(where)}</div>` : ""}
+          </div>
+          ${dates ? `<div class="dates">${esc(dates)}</div>` : ""}
+        </div>
+        ${bullets.length ? `<ul>${bullets.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}
+      </article>
+    `;
+  }).join("");
+}
+
+function educationHtml() {
+  return state.education.map((school) => {
+    const dates = [school.start, school.end].filter(Boolean).join(" – ");
+    if (!school.school && !school.credential && !dates && !school.detail) return "";
+    return `
+      <article class="job">
+        <div class="edu-top">
+          <div>
+            <strong>${esc(school.credential || school.school || "Education")}</strong>
+            ${school.school && school.credential ? `<div>${esc(school.school)}</div>` : ""}
+          </div>
+          ${dates ? `<div class="dates">${esc(dates)}</div>` : ""}
+        </div>
+        ${school.detail ? `<p>${esc(school.detail)}</p>` : ""}
+      </article>
+    `;
+  }).join("");
+}
+
+function projectsHtml() {
+  return state.projects.map((project) => {
+    if (!project.name && !project.date && !project.link && !project.details) return "";
+    return `
+      <article class="job">
+        <div class="job-top">
+          <strong>${esc(project.name || "Project")}</strong>
+          ${project.date ? `<div class="dates">${esc(project.date)}</div>` : ""}
+        </div>
+        ${project.link ? `<p class="project-link">${esc(project.link)}</p>` : ""}
+        ${project.details ? `<p>${esc(project.details)}</p>` : ""}
+      </article>
+    `;
+  }).join("");
+}
+
+function certificationsHtml() {
+  const entries = state.certifications
+    .filter((item) => item.title || item.issuer || item.date)
+    .map((item) => `
+      <li><strong>${esc(item.title || "Certification")}</strong>${item.issuer ? ` — ${esc(item.issuer)}` : ""}${item.date ? ` (${esc(item.date)})` : ""}</li>
+    `);
+  return entries.length ? `<ul class="compact-list">${entries.join("")}</ul>` : "";
+}
+
+function languagesHtml() {
+  const entries = state.languages
+    .filter((item) => item.name || item.proficiency)
+    .map((item) => `<li><strong>${esc(item.name || "Language")}</strong>${item.proficiency ? ` — ${esc(item.proficiency)}` : ""}</li>`);
+  return entries.length ? `<ul class="compact-list">${entries.join("")}</ul>` : "";
+}
+
+function referencesHtml() {
+  const entries = state.references
+    .filter((item) => item.name || item.relationship || item.organization || item.email || item.phone)
+    .map((item) => {
+      const details = [item.relationship, item.organization].filter(Boolean).join(" — ");
+      const contact = [item.email, item.phone].filter(Boolean).join(" | ");
+      return `
+        <article class="reference-entry">
+          <strong>${esc(item.name || "Reference")}</strong>
+          ${details ? `<div>${esc(details)}</div>` : ""}
+          ${contact ? `<div>${esc(contact)}</div>` : ""}
+        </article>
+      `;
+    });
+  return entries.length ? entries.join("") : "";
+}
+
+function renderPreview() {
+  const profile = state.profile;
+  const name = profile.fullName.trim() || "Your name";
+  const skills = skillList(state.skills);
+  const summary = profile.summary.trim();
+  const experience = experienceHtml();
+  const projects = projectsHtml();
+  const education = educationHtml();
+  const certifications = certificationsHtml();
+  const references = referencesHtml();
+  const languages = languagesHtml();
+  const contact = contactLine(profile);
+  const hasContent = profile.fullName || profile.headline || contact || summary || experience || projects || education || certifications || references || languages || skills.length;
+
+  const summaryBlock = section("Summary", summary ? `<p>${esc(summary)}</p>` : "");
+  const experienceBlock = section("Experience", experience);
+  const projectsBlock = section("Projects", projects);
+  const educationBlock = section("Education", education);
+  const certificationsBlock = section("Certifications & Training", certifications);
+  const referencesBlock = section("References", references);
+  const languagesBlock = section("Languages", languages);
+  const skillsBlock = section(
+    "Skills",
+    skills.length ? `<p>${esc(skills.join(", "))}</p>` : ""
+  );
+
+  const head = `
+    <header>
+      <h2 class="name">${esc(name)}</h2>
+      ${profile.headline.trim() ? `<p class="headline">${esc(profile.headline.trim())}</p>` : ""}
+      ${contact ? `<p class="contact">${esc(contact)}</p>` : ""}
+    </header>
+  `;
+
+  if (!hasContent) {
+    for (const paper of Object.values(papers)) {
+      paper.innerHTML = `<p class="empty-preview">Your live preview will appear here as you add your details.</p>`;
+    }
+    updateResumeChecklist();
+    return;
+  }
+
+  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}`;
+  const modernPhoto = photoMarkup(profile, "modern-photo") || (
+    state.showDemoPortrait
+      ? '<div class="profile-photo modern-photo demo-portrait" role="img" aria-label="Example portrait placeholder">MK</div>'
+      : ""
+  );
+  const sideSkills = skills.length
+    ? `<ul class="chips">${skills.map((skill) => `<li>${esc(skill)}</li>`).join("")}</ul>`
+    : "";
+  papers.modern.innerHTML = `
+    <div class="modern-layout">
+      <aside class="side">
+        ${modernPhoto}
+        <h2 class="name">${esc(name)}</h2>
+        ${profile.headline.trim() ? `<p class="side-headline">${esc(profile.headline.trim())}</p>` : ""}
+        ${section("Contact", contactParts(profile))}
+        ${section("Skills", sideSkills)}
+        ${section("Languages", languages)}
+      </aside>
+      <div class="main">
+        ${summaryBlock}
+        ${experienceBlock}
+        ${projectsBlock}
+        ${educationBlock}
+        ${certificationsBlock}
+        ${referencesBlock}
+      </div>
+    </div>
+  `;
+  papers.executive.innerHTML = `
+    <div class="executive-header${profile.photoDataUrl ? " has-photo" : ""}">
+      <div class="executive-identity">
+        <h2 class="name">${esc(name)}</h2>
+        ${profile.headline.trim() ? `<p class="headline">${esc(profile.headline.trim())}</p>` : ""}
+        ${contact ? `<p class="contact">${esc(contact)}</p>` : ""}
+      </div>
+      ${photoMarkup(profile, "executive-photo")}
+    </div>
+    <div class="executive-rule"></div>
+    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}
+  `;
+  papers.creative.innerHTML = `
+    <header class="creative-header">
+      <div class="creative-identity">
+        <h2 class="name">${esc(name)}</h2>
+        ${profile.headline.trim() ? `<p class="headline">${esc(profile.headline.trim())}</p>` : ""}
+        ${contact ? `<p class="contact">${esc(contact)}</p>` : ""}
+      </div>
+      ${photoMarkup(profile, "creative-photo")}
+    </header>
+    <div class="creative-layout">
+      <aside class="creative-side">${section("Skills", sideSkills)}${section("Languages", languages)}</aside>
+      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}</div>
+    </div>
+  `;
+  updateResumeChecklist();
+}
+
+function resizePaperPreviews() {
+  for (const paper of Object.values(papers)) {
+    const frame = paper.parentElement;
+    const scale = Math.min(0.46, frame.clientWidth / paper.offsetWidth);
+    paper.style.setProperty("--preview-scale", String(scale));
+    frame.style.height = `${Math.ceil(Math.min(520, paper.offsetHeight * scale))}px`;
+  }
+}
+
+function openTemplatePreview(template) {
+  state.template = template;
+  saveState();
+  fillProfile();
+  templateModalTitle.textContent = TEMPLATE_NAMES[template];
+  templateModalStatus.textContent = "Close to choose another design";
+  templateModalPaper.className = `paper template-${template}`;
+  templateModalPaper.innerHTML = papers[template].innerHTML;
+  if (!templateModal.open) templateModal.showModal();
+}
+
+function moveTemplatePreview(direction) {
+  const templateKeys = Object.keys(TEMPLATE_NAMES);
+  const currentIndex = templateKeys.indexOf(state.template);
+  const nextIndex = (currentIndex + direction + templateKeys.length) % templateKeys.length;
+  openTemplatePreview(templateKeys[nextIndex]);
+}
+
+function updateResumeChecklist() {
+  const checks = [
+    ["Full name", Boolean(state.profile.fullName.trim())],
+    ["Email or phone", Boolean(state.profile.email.trim() || state.profile.phone.trim())],
+    ["Target role", Boolean(state.profile.headline.trim())],
+    ["Professional summary", Boolean(state.profile.summary.trim())],
+    ["Relevant experience or projects", hasAnyEntryValue(state.experience, ["role", "company", "bullets"]) || hasAnyEntryValue(state.projects, ["name", "details"])],
+    ["Education or certifications", hasAnyEntryValue(state.education, ["school", "credential"]) || hasAnyEntryValue(state.certifications, ["title", "issuer"])],
+    ["Relevant skills", Boolean(skillList(state.skills).length)]
+  ];
+  const completed = checks.filter(([, done]) => done).length;
+  document.querySelector("#quality-summary").textContent = `${completed} of ${checks.length} coverage items present.`;
+  document.querySelector("#quality-checklist").innerHTML = checks.map(([label, done]) => `
+    <li class="${done ? "is-complete" : ""}">
+      <span class="check-state">${done ? "Done" : "Add"}</span>
+      <span>${label}</span>
+    </li>
+  `).join("");
+}
+
+function hasAnyEntryValue(entries, fields) {
+  return entries.some((entry) => fields.some((field) => String(entry[field] ?? "").trim()));
+}
+
+function updateKeywordSuggestions() {
+  const description = document.querySelector("#job-description").value.trim();
+  const summary = document.querySelector("#keyword-summary");
+  const list = document.querySelector("#keyword-suggestions");
+  if (description.length < 30) {
+    summary.textContent = "Add a job description to see relevant terms to review.";
+    list.replaceChildren();
+    return;
+  }
+
+  const ignoredTerms = new Set("about after all also an and any are as at be been being both but by can candidate candidates including into its more most not of on or our role should some such than that the their them then there these they this those through to under use using we what when where which who with work your".split(" "));
+  const priorityTerms = new Set("analytics analysis accounting administration c# c++ customer design development engineering excel finance go leadership logistics marketing networking project programming python r reporting research sales security software sql support testing training".split(" "));
+  const tokens = description.toLowerCase().match(/[a-z][a-z0-9+#.-]*/g) || [];
+  const counts = new Map();
+  for (const token of tokens) {
+    const term = token.replace(/[.-]+$/g, "");
+    if (ignoredTerms.has(term) || term.length < 4 && !priorityTerms.has(term)) continue;
+    counts.set(term, (counts.get(term) || 0) + 1);
+  }
+
+  const resumeText = [
+    ...Object.entries(state.profile).filter(([key]) => key !== "photoDataUrl").map(([, value]) => value),
+    state.skills,
+    ...state.experience.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
+    ...state.projects.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
+    ...state.education.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
+    ...state.certifications.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
+    ...state.references.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
+    ...state.languages.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value))
+  ].filter((value) => typeof value === "string").join(" ").toLowerCase();
+
+  const missingTerms = Array.from(counts.entries())
+    .filter(([term, count]) => (count > 1 || priorityTerms.has(term)) && !hasKeyword(resumeText, term))
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, 10)
+    .map(([term]) => term);
+
+  if (!missingTerms.length) {
+    summary.textContent = "No repeated or common job terms are missing from the current CV. Review the description for role-specific language.";
+    list.replaceChildren();
+    return;
+  }
+  summary.textContent = `${missingTerms.length} job terms to review. Add only those that accurately describe your skills or experience.`;
+  list.innerHTML = missingTerms.map((term) => `<li>${esc(term)}</li>`).join("");
+}
+
+function hasKeyword(text, term) {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, "i").test(text);
+}
+
+function contactParts(profile) {
+  const parts = [
+    ["Email", profile.email],
+    ["Phone", profile.phone],
+    ["Location", profile.location],
+    ["Web", profile.website]
+  ].filter(([, value]) => value.trim());
+  if (!parts.length) return "";
+  return parts.map(([label, value]) => `<p><strong>${label}</strong><br>${esc(value.trim())}</p>`).join("");
+}
+
+function photoMarkup(profile, className = "") {
+  if (!profile.photoDataUrl) return "";
+  const alt = profile.fullName.trim() ? `${profile.fullName.trim()} profile photo` : "Profile photo";
+  return `<img class="profile-photo ${className}" src="${esc(profile.photoDataUrl)}" alt="${esc(alt)}">`;
+}
+
+function preparePhoto(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("The selected photo could not be read."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("The selected file is not a supported image."));
+      image.onload = () => {
+        const scale = Math.min(1, 720 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        if (!context) {
+          reject(new Error("Your browser could not prepare the selected photo."));
+          return;
+        }
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateItem(kind, id, name, value) {
+  const item = state[kind].find((entry) => entry.id === id);
+  if (item) item[name] = value;
+}
+
+editor.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+  if (target.id === "job-description") return;
+
+  if (target.id === "skills") {
+    state.skills = target.value;
+  } else if (target.dataset.profile !== undefined) {
+    state.profile[target.name] = target.value;
+  } else {
+    const card = target.closest("[data-kind]");
+    if (card) updateItem(card.dataset.kind, card.dataset.id, target.name, target.value);
+  }
+
+  saveState();
+  renderPreview();
+});
+
+editor.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove]");
+  if (!button) return;
+  const card = button.closest("[data-kind]");
+  const kind = button.dataset.remove;
+  state[kind] = state[kind].filter((entry) => entry.id !== card.dataset.id);
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#add-experience").addEventListener("click", () => {
+  state.experience.push({ id: uid(), role: "", company: "", location: "", start: "", end: "", bullets: "" });
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#add-project").addEventListener("click", () => {
+  state.projects.push({ id: uid(), name: "", date: "", link: "", details: "" });
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#add-education").addEventListener("click", () => {
+  state.education.push({ id: uid(), school: "", credential: "", start: "", end: "", detail: "" });
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#add-certification").addEventListener("click", () => {
+  state.certifications.push({ id: uid(), title: "", issuer: "", date: "" });
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#add-reference").addEventListener("click", () => {
+  state.references.push({ id: uid(), name: "", relationship: "", organization: "", email: "", phone: "" });
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#add-language").addEventListener("click", () => {
+  state.languages.push({ id: uid(), name: "", proficiency: "" });
+  saveState();
+  renderLists();
+  renderPreview();
+});
+
+document.querySelector("#job-description").addEventListener("input", updateKeywordSuggestions);
+
+photoInput.addEventListener("change", async () => {
+  const file = photoInput.files[0];
+  if (!file) return;
+  const importVersion = ++photoImportVersion;
+  const supportedTypes = ["image/jpeg", "image/png", "image/webp"];
+  if (!supportedTypes.includes(file.type)) {
+    photoStatus.textContent = "Choose a JPG, PNG, or WebP image.";
+    photoInput.value = "";
+    return;
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    photoStatus.textContent = "Choose an image smaller than 8 MB.";
+    photoInput.value = "";
+    return;
+  }
+
+  photoInput.disabled = true;
+  photoStatus.textContent = "Preparing your photo…";
+  try {
+    const photoDataUrl = await preparePhoto(file);
+    if (importVersion !== photoImportVersion) return;
+    state.profile.photoDataUrl = photoDataUrl;
+    state.showDemoPortrait = false;
+    saveState();
+    fillProfile();
+    renderPreview();
+  } catch (error) {
+    if (importVersion !== photoImportVersion) return;
+    photoStatus.textContent = error.message;
+    photoInput.value = "";
+  } finally {
+    photoInput.disabled = false;
+  }
+});
+
+removePhotoButton.addEventListener("click", () => {
+  photoImportVersion += 1;
+  state.profile.photoDataUrl = "";
+  state.showDemoPortrait = false;
+  photoInput.value = "";
+  saveState();
+  fillProfile();
+  renderPreview();
+});
+
+document.querySelector(".preview-grid").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-select-template]");
+  if (button) {
+    openTemplatePreview(button.dataset.selectTemplate);
+    return;
+  }
+  const option = event.target.closest(".preview-option");
+  if (option) openTemplatePreview(option.dataset.option);
+});
+
+accentInput.addEventListener("input", () => {
+  state.accent = accentInput.value;
+  saveState();
+  fillProfile();
+  renderPreview();
+});
+
+document.querySelector("#example").addEventListener("click", () => {
+  photoImportVersion += 1;
+  photoInput.value = "";
+  document.querySelector("#job-description").value = "";
+  state = exampleState();
+  saveState();
+  fillProfile();
+  renderLists();
+  renderPreview();
+  updateKeywordSuggestions();
+});
+
+document.querySelector("#reset").addEventListener("click", () => {
+  if (!confirm("Clear this resume from the page and from this browser?")) return;
+  photoImportVersion += 1;
+  photoInput.value = "";
+  document.querySelector("#job-description").value = "";
+  state = blankState();
+  state.resumeWasCleared = true;
+  saveState();
+  fillProfile();
+  renderLists();
+  renderPreview();
+  updateKeywordSuggestions();
+});
+
+document.querySelector("#print").addEventListener("click", () => {
+  window.print();
+});
+
+document.querySelector("#checkout").addEventListener("click", () => {
+  document.querySelector("#payment-template").textContent = TEMPLATE_NAMES[state.template];
+  document.querySelector("#payment-reference").textContent = createDemoPaymentReference();
+  paymentModal.showModal();
+});
+
+document.querySelector("#close-payment-modal").addEventListener("click", () => {
+  paymentModal.close();
+});
+
+paymentModal.addEventListener("click", (event) => {
+  if (event.target === paymentModal) paymentModal.close();
+});
+
+document.querySelector("#close-template-modal").addEventListener("click", () => {
+  templateModal.close();
+});
+
+templateModal.addEventListener("click", (event) => {
+  if (event.target === templateModal) templateModal.close();
+});
+
+document.querySelector("#previous-template").addEventListener("click", () => moveTemplatePreview(-1));
+document.querySelector("#next-template").addEventListener("click", () => moveTemplatePreview(1));
+document.querySelector("#modal-print").addEventListener("click", () => {
+  document.querySelector("#payment-template").textContent = TEMPLATE_NAMES[state.template];
+  document.querySelector("#payment-reference").textContent = createDemoPaymentReference();
+  paymentModal.showModal();
+});
+
+fillProfile();
+renderLists();
+renderPreview();
+updateKeywordSuggestions();
+const previewObserver = new ResizeObserver(resizePaperPreviews);
+for (const paper of Object.values(papers)) {
+  previewObserver.observe(paper.parentElement);
+  previewObserver.observe(paper);
+}
+window.addEventListener("resize", resizePaperPreviews);
+resizePaperPreviews();
