@@ -89,26 +89,61 @@ function blankState() {
 function normalizeState(saved) {
   const defaults = blankState();
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return defaults;
+  const importedSections = Array.isArray(saved.importedSections)
+    ? saved.importedSections
+      .filter((section) => section && typeof section === "object" && !Array.isArray(section))
+      .map((section) => ({
+        id: typeof section.id === "string" && section.id ? section.id : uid(),
+        key: ["experience", "projects", "education", "certifications", "languages", "references", "other"].includes(section.key) ? section.key : "other",
+        title: typeof section.title === "string" ? section.title : "Additional Information",
+        content: typeof section.content === "string" ? section.content : ""
+      }))
+      .filter((section) => section.content.trim())
+    : [];
+  let skills = typeof saved.skills === "string" ? saved.skills : defaults.skills;
+  const educationSection = importedSections.find((section) => section.key === "education");
+  if (educationSection && !skills.trim()) {
+    const lines = educationSection.content.split("\n");
+    const skillsHeadingIndex = lines.findIndex((line) => classifyResumeHeading(line)?.key === "skills");
+    if (skillsHeadingIndex >= 0) {
+      skills = lines.slice(skillsHeadingIndex + 1).join(" ").replace(/\s+/g, " ").trim();
+      educationSection.content = lines.slice(0, skillsHeadingIndex).join("\n").trim();
+      if (!educationSection.content) importedSections.splice(importedSections.indexOf(educationSection), 1);
+    }
+  }
+  const experienceSection = importedSections.find((section) => section.key === "experience");
+  if (experienceSection) {
+    const lines = experienceSection.content.split("\n");
+    const projectsHeadingIndex = lines.findIndex((line) => classifyResumeHeading(line)?.key === "projects");
+    if (projectsHeadingIndex >= 0) {
+      const projectsContent = lines.slice(projectsHeadingIndex + 1).join("\n").trim();
+      experienceSection.content = lines.slice(0, projectsHeadingIndex).join("\n").trim();
+      if (projectsContent) {
+        importedSections.push({
+          id: uid(),
+          key: "projects",
+          title: IMPORTED_SECTION_TITLES.projects,
+          content: projectsContent
+        });
+      }
+      if (!experienceSection.content) importedSections.splice(importedSections.indexOf(experienceSection), 1);
+    }
+  }
+  const profile = {
+    ...defaults.profile,
+    ...(saved.profile && typeof saved.profile === "object" && !Array.isArray(saved.profile) ? saved.profile : {})
+  };
+  if (/^(?:phone|mobile|tel|email|address)\s*:/i.test(String(profile.headline ?? "").trim())) {
+    profile.headline = "";
+  }
   return {
     ...defaults,
     ...saved,
     showDemoPortrait: saved.showDemoPortrait === true,
     resumeWasCleared: saved.resumeWasCleared === true,
-    importedSections: Array.isArray(saved.importedSections)
-      ? saved.importedSections
-        .filter((section) => section && typeof section === "object" && !Array.isArray(section))
-        .map((section) => ({
-          id: typeof section.id === "string" && section.id ? section.id : uid(),
-          key: ["experience", "projects", "education", "certifications", "languages", "references", "other"].includes(section.key) ? section.key : "other",
-          title: typeof section.title === "string" ? section.title : "Additional Information",
-          content: typeof section.content === "string" ? section.content : ""
-        }))
-        .filter((section) => section.content.trim())
-      : [],
-    profile: {
-      ...defaults.profile,
-      ...(saved.profile && typeof saved.profile === "object" && !Array.isArray(saved.profile) ? saved.profile : {})
-    },
+    importedSections,
+    skills,
+    profile,
     experience: Array.isArray(saved.experience) ? saved.experience : [],
     projects: Array.isArray(saved.projects) ? saved.projects : [],
     education: Array.isArray(saved.education) ? saved.education : [],
@@ -290,9 +325,9 @@ function classifyResumeHeading(line) {
   const aliases = {
     summary: ["summary", "professional summary", "profile", "professional profile", "career objective", "objective", "personal statement"],
     experience: ["experience", "work experience", "professional experience", "employment", "employment history", "work history", "career history", "volunteer experience"],
-    projects: ["projects", "selected projects", "personal projects", "academic projects", "key projects"],
+    projects: ["projects", "selected projects", "personal projects", "academic projects", "key projects", "leadership and key projects"],
     education: ["education", "education and qualifications", "academic background", "academic history", "academic qualifications", "qualifications"],
-    skills: ["skills", "key skills", "technical skills", "core skills", "core competencies", "competencies"],
+    skills: ["skills", "key skills", "technical skills", "technical and soft skills", "core skills", "core competencies", "competencies"],
     certifications: ["certifications", "certificates", "licenses", "licences", "certifications and training", "certifications and licenses", "licenses and certifications"],
     languages: ["languages", "language skills"],
     references: ["references", "referees"]
@@ -347,7 +382,12 @@ function parseImportedResume(text) {
   const ignoredHeader = new Set(["resume", "curriculum vitae", "curriculum vitae of", "cv"]);
   const candidates = headerParts.filter((part) => !ignoredHeader.has(part.toLowerCase()));
   const name = candidates.find((part) => part.length <= 60 && part.split(/\s+/).length <= 6) || "";
-  const headline = candidates.find((part) => part !== name && part.length <= 100) || "";
+  const headline = candidates.find((part) => (
+    part !== name &&
+    part.length <= 100 &&
+    !/^(?:phone|mobile|tel|email|address)\s*:/i.test(part) &&
+    part !== phone
+  )) || "";
   const summary = sections.filter((section) => section.key === "summary")
     .map((section) => section.lines.join("\n").trim())
     .filter(Boolean)
@@ -600,12 +640,166 @@ function importedContentHtml(content) {
     .join("");
 }
 
+function importedEducationHtml(content) {
+  const lines = String(content ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const institutionPattern = /\b(?:university|college|institute|academy|polytechnic)\b|\b(?:secondary|high|primary)\s+school\b|\bschool\s+(?:of|for)\b|\bschool$/i;
+  const datePattern = /\b(?:19|20)\d{2}\b(?:\s*(?:-|–|—|to)\s*(?:present|(?:19|20)\d{2}))?/i;
+  const starts = lines
+    .map((line, index) => institutionPattern.test(line) ? index : -1)
+    .filter((index) => index >= 0);
+  if (!starts.length) return importedContentHtml(content);
+
+  const leading = lines.slice(0, starts[0]).join("\n");
+  const entries = starts.map((start, index) => {
+    const end = starts[index + 1] ?? lines.length;
+    const entryLines = lines.slice(start, end);
+    const schoolLine = entryLines.shift();
+    let dates = schoolLine.match(datePattern)?.[0] || "";
+    const school = schoolLine.replace(datePattern, "").trim();
+    const details = [];
+    for (const line of entryLines) {
+      const date = line.match(datePattern);
+      if (date && !dates) dates = date[0];
+      const detail = date ? line.replace(datePattern, "").trim() : line;
+      if (detail) details.push(detail);
+    }
+    return `<article class="imported-education-entry">
+      <div class="imported-education-heading"><strong>${esc(school)}</strong>${dates ? `<span>${esc(dates)}</span>` : ""}</div>
+      ${details.length ? `<p>${details.map(esc).join(" · ")}</p>` : ""}
+    </article>`;
+  }).join("");
+
+  return `${leading ? importedContentHtml(leading) : ""}${entries}`;
+}
+
+function importedResumeEntriesHtml(content) {
+  const month = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Sept|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+  const dateRangePattern = new RegExp(
+    `((?:${month})\\.?\\s+\\d{4}\\s*(?:-|–|—|to)\\s*(?:present|(?:${month})\\.?\\s+\\d{4})|(?:19|20)\\d{2}\\s*(?:-|–|—|to)\\s*(?:present|(?:19|20)\\d{2}))`,
+    "i"
+  );
+  const lines = String(content ?? "").split("\n").map((line) => line.trim());
+  const entries = [];
+  let current = null;
+  const leading = [];
+
+  for (const line of lines) {
+    if (!line) continue;
+    const dateRange = line.match(dateRangePattern);
+    if (dateRange && !/^(?:[-*•▪◦]|\d+[.)])\s+/.test(line)) {
+      current = {
+        title: line.replace(dateRangePattern, "").replace(/[–—-]\s*$/, "").trim(),
+        dates: dateRange[0],
+        details: [],
+        highlights: []
+      };
+      entries.push(current);
+      continue;
+    }
+
+    if (!current) {
+      leading.push(line);
+      continue;
+    }
+
+    const bullet = line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
+    if (bullet) {
+      current.highlights.push(bullet[1]);
+    } else if (current.highlights.length) {
+      current.highlights[current.highlights.length - 1] += ` ${line}`;
+    } else {
+      current.details.push(line);
+    }
+  }
+
+  if (!entries.length) return importedContentHtml(content);
+  const leadingContent = leading.length ? importedContentHtml(leading.join("\n")) : "";
+  const entryContent = entries.map((entry) => `
+    <article class="imported-resume-entry">
+      <div class="imported-resume-heading"><strong>${esc(entry.title || "Experience")}</strong><span>${esc(entry.dates)}</span></div>
+      ${entry.details.length ? `<p class="imported-resume-details">${entry.details.map(esc).join(" · ")}</p>` : ""}
+      ${entry.highlights.length ? `<ul class="imported-resume-highlights">${entry.highlights.map((highlight) => `<li>${esc(highlight)}</li>`).join("")}</ul>` : ""}
+    </article>
+  `).join("");
+  return `${leadingContent}${entryContent}`;
+}
+
+function repeatedReferenceValues(line) {
+  const words = line.split(/\s+/).filter(Boolean);
+  const values = [];
+  let hasRepeatedGroups = false;
+  for (let index = 0; index < words.length;) {
+    let repeatedLength = 0;
+    let repetitionCount = 0;
+    const maxLength = Math.min(8, Math.floor((words.length - index) / 2));
+    for (let length = 1; length <= maxLength; length += 1) {
+      const first = words.slice(index, index + length);
+      let count = 1;
+      while (index + (count + 1) * length <= words.length) {
+        const next = words.slice(index + count * length, index + (count + 1) * length);
+        if (!first.every((word, wordIndex) => word.toLowerCase() === next[wordIndex].toLowerCase())) break;
+        count += 1;
+      }
+      if (count < 2) continue;
+      repeatedLength = length;
+      repetitionCount = count;
+      break;
+    }
+    if (repeatedLength) {
+      hasRepeatedGroups = true;
+      const value = words.slice(index, index + repeatedLength).join(" ");
+      const copies = Math.max(1, Math.round(repetitionCount / 2));
+      for (let copy = 0; copy < copies; copy += 1) values.push(value);
+      index += repeatedLength * repetitionCount;
+    } else {
+      if (values.length) values[values.length - 1] += ` ${words[index]}`;
+      else values.push(words[index]);
+      index += 1;
+    }
+  }
+  return hasRepeatedGroups ? values : [line.trim()];
+}
+
+function importedReferencesHtml(content) {
+  const lines = String(content ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const namesIndex = lines.findIndex((line) => (line.match(/\b(?:Mr|Mrs|Ms|Miss|Dr|Prof)\.?\s+/gi) || []).length > 1);
+  let names = [];
+  if (namesIndex >= 0) {
+    const matches = lines[namesIndex].match(/\b(?:Mr|Mrs|Ms|Miss|Dr|Prof)\.?\s+.*?(?=\s+\b(?:Mr|Mrs|Ms|Miss|Dr|Prof)\.?\s+|$)/gi) || [];
+    names = matches
+      .filter((name, index, list) => list.findIndex((candidate) => candidate.toLowerCase() === name.toLowerCase()) === index);
+    lines.splice(namesIndex, 1);
+  }
+
+  if (!names.length) return `<div class="imported-content">${importedContentHtml(content)}</div>`;
+  const references = names.map((name) => ({ name, details: [] }));
+  for (const line of lines) {
+    const values = repeatedReferenceValues(line);
+    values.forEach((value, index) => {
+      if (references[index]) references[index].details.push(value);
+    });
+  }
+  return `<div class="imported-reference-grid">${references.map((reference) => `
+    <article class="imported-reference-card">
+      <strong>${esc(reference.name)}</strong>
+      ${reference.details.map((detail) => `<div>${esc(detail)}</div>`).join("")}
+    </article>
+  `).join("")}</div>`;
+}
+
 function importedSectionHtml(key) {
   return state.importedSections
     .filter((importedSection) => importedSection.key === key && importedSection.content.trim())
     .map((importedSection) => {
       const title = importedSection.title.trim() || IMPORTED_SECTION_TITLES[key] || "Additional Information";
-      return section(esc(title), `<div class="imported-content">${importedContentHtml(importedSection.content)}</div>`);
+      const content = key === "education"
+        ? importedEducationHtml(importedSection.content)
+        : key === "references"
+          ? importedReferencesHtml(importedSection.content)
+          : key === "experience" || key === "projects"
+            ? importedResumeEntriesHtml(importedSection.content)
+          : `<div class="imported-content">${importedContentHtml(importedSection.content)}</div>`;
+      return section(esc(title), content);
     })
     .join("");
 }

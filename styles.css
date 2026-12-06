@@ -612,6 +612,44 @@ textarea { resize: vertical; }
 .imported-content p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .imported-content p:last-child { margin-bottom: 0; }
 .imported-content ul { margin-top: 4px; }
+.imported-education-entry { margin-bottom: 10px; }
+.imported-resume-entry { margin-bottom: 12px; }
+.imported-resume-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.imported-resume-heading strong { min-width: 0; overflow-wrap: anywhere; }
+.imported-resume-heading span { flex: 0 0 auto; color: #444; font-size: 12px; white-space: nowrap; }
+.imported-resume-details { margin: 3px 0 0; color: #555; font-size: 12px; }
+.imported-resume-highlights { margin-top: 4px; }
+.imported-education-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.imported-education-heading strong { min-width: 0; overflow-wrap: anywhere; }
+.imported-education-heading span { flex: 0 0 auto; color: #444; font-size: 12px; }
+.imported-education-entry p { margin: 3px 0 0; color: #444; font-size: 12px; line-height: 1.4; }
+.imported-reference-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.imported-reference-card {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #dedbd4;
+  border-radius: 6px;
+  background: #f7f5ef;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.imported-reference-card div { margin-top: 4px; font-size: 10px; font-weight: 400; line-height: 1.35; }
 .section h3 {
   font-size: 13px;
   letter-spacing: 0.08em;
