@@ -201,6 +201,42 @@ h1 {
 
 .block { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .block:last-child { border-bottom: 0; }
+.resume-import-block { padding-top: 16px; }
+.resume-import-block h2 { margin: 0; font-size: 15px; }
+.resume-upload {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px dashed #c7aaa2;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+.resume-upload:hover,
+.resume-upload:focus-within {
+  border-color: var(--accent);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(206, 17, 38, 0.08);
+}
+.resume-upload .upload-title { font-size: 13px; font-weight: 750; }
+.resume-upload .upload-formats { color: var(--muted); font-size: 12px; }
+.resume-upload input { margin-top: 4px; padding: 7px; background: #fff; font-size: 12px; }
+.import-privacy { margin-top: 8px; }
+.import-status { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.import-status.is-error { color: #8a2c20; font-weight: 650; }
+.import-status.is-success { color: #245c3b; font-weight: 650; }
+.imported-sections-list { display: grid; gap: 10px; margin-top: 12px; }
+.imported-section-entry {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.imported-section-entry .stack { margin-top: 8px; }
+.imported-section-entry textarea { min-height: 72px; }
 
 .block h2,
 .block-head h2 {
@@ -573,6 +609,9 @@ textarea { resize: vertical; }
 
 .muted { color: #666; }
 .section { margin-top: 16px; }
+.imported-content p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.imported-content p:last-child { margin-bottom: 0; }
+.imported-content ul { margin-top: 4px; }
 .section h3 {
   font-size: 13px;
   letter-spacing: 0.08em;

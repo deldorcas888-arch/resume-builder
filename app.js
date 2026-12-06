@@ -7,6 +7,14 @@ const TEMPLATE_NAMES = {
   executive: "Executive",
   creative: "Creative"
 };
+const IMPORTED_SECTION_TITLES = {
+  experience: "Experience",
+  projects: "Projects",
+  education: "Education",
+  certifications: "Certifications & Training",
+  languages: "Languages",
+  references: "References"
+};
 const papers = Object.fromEntries(
   Object.keys(TEMPLATE_NAMES).map((template) => [template, document.querySelector(`#paper-${template}`)])
 );
@@ -15,6 +23,9 @@ const accentControl = document.querySelector(".accent-control");
 const photoInput = document.querySelector("#profile-photo");
 const photoStatus = document.querySelector("#photo-status");
 const removePhotoButton = document.querySelector("#remove-photo");
+const resumeUpload = document.querySelector("#resume-upload");
+const resumeImportStatus = document.querySelector("#resume-import-status");
+const importedSectionsList = document.querySelector("#imported-sections-list");
 const paymentModal = document.querySelector("#payment-modal");
 const templateModal = document.querySelector("#template-modal");
 const templateModalTitle = document.querySelector("#template-modal-title");
@@ -22,6 +33,10 @@ const templateModalPaper = document.querySelector("#template-modal-paper");
 const templateModalStatus = document.querySelector("#template-modal-status");
 const demoPaymentReferences = new Set();
 let photoImportVersion = 0;
+
+if (window.pdfjsLib) {
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("assets/vendor/pdf.worker.min.js", document.baseURI).toString();
+}
 
 const savedState = loadState();
 let state = normalizeState(savedState);
@@ -39,7 +54,9 @@ function hasResumeData(candidate) {
       entry && typeof entry === "object" &&
       Object.entries(entry).some(([key, value]) => key !== "id" && String(value ?? "").trim())
     )));
-  return profileHasContent || String(candidate.skills ?? "").trim() !== "" || entriesHaveContent;
+  const importedContent = Array.isArray(candidate.importedSections) &&
+    candidate.importedSections.some((section) => section && String(section.content ?? "").trim());
+  return profileHasContent || String(candidate.skills ?? "").trim() !== "" || entriesHaveContent || importedContent;
 }
 
 function blankState() {
@@ -64,6 +81,7 @@ function blankState() {
     certifications: [],
     references: [],
     languages: [],
+    importedSections: [],
     skills: ""
   };
 }
@@ -76,6 +94,17 @@ function normalizeState(saved) {
     ...saved,
     showDemoPortrait: saved.showDemoPortrait === true,
     resumeWasCleared: saved.resumeWasCleared === true,
+    importedSections: Array.isArray(saved.importedSections)
+      ? saved.importedSections
+        .filter((section) => section && typeof section === "object" && !Array.isArray(section))
+        .map((section) => ({
+          id: typeof section.id === "string" && section.id ? section.id : uid(),
+          key: ["experience", "projects", "education", "certifications", "languages", "references", "other"].includes(section.key) ? section.key : "other",
+          title: typeof section.title === "string" ? section.title : "Additional Information",
+          content: typeof section.content === "string" ? section.content : ""
+        }))
+        .filter((section) => section.content.trim())
+      : [],
     profile: {
       ...defaults.profile,
       ...(saved.profile && typeof saved.profile === "object" && !Array.isArray(saved.profile) ? saved.profile : {})
@@ -138,7 +167,243 @@ function exampleState(template = state.template || "ats") {
       }
     ],
     languages: [],
+    importedSections: [],
     skills: "IT support, Microsoft 365, networking basics, communication, teamwork"
+  };
+}
+
+function normalizeImportedText(text) {
+  return String(text ?? "")
+    .replaceAll("\u0000", "")
+    .replace(/\r\n?/g, "\n")
+    .replaceAll("\u00a0", " ")
+    .replace(/[•●▪◦]/g, "\n• ")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+async function extractPdfText(file) {
+  if (!window.pdfjsLib) throw new Error("The PDF reader could not be loaded. Reload the page and try again.");
+  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  if (pdf.numPages > 40) {
+    await pdf.destroy();
+    throw new Error("This PDF has more than 40 pages. Please upload a shorter CV.");
+  }
+
+  try {
+    const pages = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items = content.items
+        .filter((item) => typeof item.str === "string" && item.str.trim())
+        .map((item) => ({
+          text: item.str.trim(),
+          x: item.transform ? item.transform[4] : 0,
+          y: item.transform ? item.transform[5] : 0
+        }))
+        .sort((left, right) => right.y - left.y || left.x - right.x);
+      const rows = [];
+      for (const item of items) {
+        let row = rows.find((candidate) => Math.abs(candidate.y - item.y) < 2);
+        if (!row) {
+          row = { y: item.y, items: [] };
+          rows.push(row);
+        }
+        row.items.push(item);
+      }
+      pages.push(rows
+        .sort((left, right) => right.y - left.y)
+        .map((row) => row.items.sort((left, right) => left.x - right.x).map((item) => item.text).join(" "))
+        .join("\n"));
+    }
+    return normalizeImportedText(pages.join("\n\n"));
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+function validateDocxArchive(buffer) {
+  const view = new DataView(buffer);
+  const minimumOffset = Math.max(0, buffer.byteLength - 65557);
+  let endRecord = -1;
+  for (let offset = buffer.byteLength - 22; offset >= minimumOffset; offset -= 1) {
+    if (view.getUint32(offset, true) === 0x06054b50) {
+      endRecord = offset;
+      break;
+    }
+  }
+  if (endRecord < 0) throw new Error("This Word file is damaged or is not a valid DOCX document.");
+
+  const entryCount = view.getUint16(endRecord + 10, true);
+  const centralSize = view.getUint32(endRecord + 12, true);
+  let offset = view.getUint32(endRecord + 16, true);
+  if (entryCount === 0xffff || centralSize === 0xffffffff || offset === 0xffffffff) {
+    throw new Error("ZIP64 Word documents are not supported. Save the CV as a standard DOCX file and try again.");
+  }
+  if (entryCount > 2000 || offset + centralSize > endRecord) {
+    throw new Error("This Word file has an invalid or unusually large document structure.");
+  }
+
+  let uncompressedSize = 0;
+  for (let entryIndex = 0; entryIndex < entryCount; entryIndex += 1) {
+    if (offset + 46 > buffer.byteLength || view.getUint32(offset, true) !== 0x02014b50) {
+      throw new Error("This Word file is damaged or is not a valid DOCX document.");
+    }
+    const compressedSize = view.getUint32(offset + 20, true);
+    const fileSize = view.getUint32(offset + 24, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    if (compressedSize === 0xffffffff || fileSize === 0xffffffff) {
+      throw new Error("ZIP64 Word documents are not supported. Save the CV as a standard DOCX file and try again.");
+    }
+    uncompressedSize += fileSize;
+    if (uncompressedSize > 80 * 1024 * 1024) {
+      throw new Error("This Word file expands beyond the 80 MB import limit.");
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+}
+
+async function extractDocxText(file) {
+  if (!window.mammoth) throw new Error("The Word reader could not be loaded. Reload the page and try again.");
+  const arrayBuffer = await file.arrayBuffer();
+  validateDocxArchive(arrayBuffer);
+  const result = await window.mammoth.extractRawText({ arrayBuffer });
+  return normalizeImportedText(result.value);
+}
+
+function classifyResumeHeading(line) {
+  const heading = line
+    .trim()
+    .replace(/^#+\s*/, "")
+    .replace(/[:\s]+$/, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const aliases = {
+    summary: ["summary", "professional summary", "profile", "professional profile", "career objective", "objective", "personal statement"],
+    experience: ["experience", "work experience", "professional experience", "employment", "employment history", "work history", "career history", "volunteer experience"],
+    projects: ["projects", "selected projects", "personal projects", "academic projects", "key projects"],
+    education: ["education", "education and qualifications", "academic background", "academic history", "academic qualifications", "qualifications"],
+    skills: ["skills", "key skills", "technical skills", "core skills", "core competencies", "competencies"],
+    certifications: ["certifications", "certificates", "licenses", "licences", "certifications and training", "certifications and licenses", "licenses and certifications"],
+    languages: ["languages", "language skills"],
+    references: ["references", "referees"]
+  };
+  for (const [key, names] of Object.entries(aliases)) {
+    if (names.includes(heading)) return { key, title: IMPORTED_SECTION_TITLES[key] || heading };
+  }
+  if (line.trim().endsWith(":") && line.trim().length <= 48 && !/@|https?:\/\//i.test(line)) {
+    return { key: "other", title: line.trim().replace(/:\s*$/, "") };
+  }
+  return null;
+}
+
+function parseImportedResume(text) {
+  const normalizedText = normalizeImportedText(text);
+  if (normalizedText.length < 20) {
+    throw new Error("No readable text was found. Scanned or image-only PDFs need OCR before import.");
+  }
+
+  const headerLines = [];
+  const sections = [];
+  let currentSection = null;
+  for (const line of normalizedText.split("\n")) {
+    const heading = classifyResumeHeading(line);
+    if (heading) {
+      currentSection = sections.find((section) => section.key === heading.key && section.title === heading.title);
+      if (!currentSection) {
+        currentSection = { ...heading, lines: [] };
+        sections.push(currentSection);
+      } else {
+        currentSection.lines.push("");
+      }
+    } else if (currentSection) {
+      currentSection.lines.push(line);
+    } else {
+      headerLines.push(line);
+    }
+  }
+
+  const headerText = headerLines.join("\n");
+  const email = headerText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const website = headerText.match(/(?:https?:\/\/|www\.)[^\s|,;]+|(?:linkedin\.com|github\.com)\/[^\s|,;]+/i);
+  const phoneCandidates = headerText.match(/(?:\+\s?\d[\d\s().-]{5,}\d|\b\d[\d\s().-]{6,}\d)/g) || [];
+  const phone = phoneCandidates.find((candidate) => {
+    const digits = candidate.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15;
+  });
+  const headerParts = headerLines
+    .flatMap((line) => line.split(/[|•]/))
+    .map((part) => part.trim())
+    .filter((part) => part && !/@|https?:\/\/|www\.|linkedin\.com|github\.com/i.test(part) && !/\d{7,}/.test(part));
+  const ignoredHeader = new Set(["resume", "curriculum vitae", "curriculum vitae of", "cv"]);
+  const candidates = headerParts.filter((part) => !ignoredHeader.has(part.toLowerCase()));
+  const name = candidates.find((part) => part.length <= 60 && part.split(/\s+/).length <= 6) || "";
+  const headline = candidates.find((part) => part !== name && part.length <= 100) || "";
+  const summary = sections.filter((section) => section.key === "summary")
+    .map((section) => section.lines.join("\n").trim())
+    .filter(Boolean)
+    .join("\n\n");
+  const skills = sections.filter((section) => section.key === "skills")
+    .flatMap((section) => section.lines)
+    .map((line) => line.replace(/^(?:[-*•▪◦]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean)
+    .join(", ");
+  const importedSections = sections
+    .filter((section) => section.key !== "summary" && section.key !== "skills")
+    .map((section) => ({
+      id: uid(),
+      key: Object.prototype.hasOwnProperty.call(IMPORTED_SECTION_TITLES, section.key) ? section.key : "other",
+      title: section.title,
+      content: section.lines.join("\n").trim()
+    }))
+    .filter((section) => section.content);
+
+  if (!sections.length) {
+    const remaining = normalizedText.split("\n")
+      .filter((line) => line.trim() && line.trim() !== name && line.trim() !== headline)
+      .filter((line) => !/@|https?:\/\/|www\.|linkedin\.com|github\.com/i.test(line));
+    if (remaining.length) {
+      importedSections.push({
+        id: uid(),
+        key: "other",
+        title: "Imported CV details",
+        content: remaining.join("\n")
+      });
+    }
+  } else {
+    const unclassifiedHeader = candidates.filter((part) => part !== name && part !== headline);
+    if (unclassifiedHeader.length) {
+      importedSections.unshift({
+        id: uid(),
+        key: "other",
+        title: "Additional Information",
+        content: unclassifiedHeader.join("\n")
+      });
+    }
+  }
+
+  return {
+    profile: {
+      fullName: name,
+      headline,
+      email: email ? email[0] : "",
+      phone: phone || "",
+      location: "",
+      website: website ? website[0].replace(/[),.;]+$/, "") : "",
+      photoDataUrl: "",
+      summary
+    },
+    skills,
+    importedSections
   };
 }
 
@@ -275,6 +540,17 @@ function renderLists() {
       <button type="button" class="text-btn remove" data-remove="languages">Remove</button>
     </article>
   `).join("");
+
+  importedSectionsList.hidden = state.importedSections.length === 0;
+  importedSectionsList.innerHTML = state.importedSections.map((importedSection) => `
+    <article class="imported-section-entry entry" data-kind="importedSections" data-id="${esc(importedSection.id)}">
+      <label>Imported section heading <input name="title" value="${esc(importedSection.title)}"></label>
+      <label class="stack">Extracted text
+        <textarea name="content" rows="5">${esc(importedSection.content)}</textarea>
+      </label>
+      <button type="button" class="text-btn remove" data-remove="importedSections">Remove section</button>
+    </article>
+  `).join("");
 }
 
 function fillProfile() {
@@ -307,6 +583,45 @@ function fillProfile() {
 function section(title, body) {
   if (!body) return "";
   return `<section class="section"><h3>${title}</h3>${body}</section>`;
+}
+
+function importedContentHtml(content) {
+  return String(content ?? "")
+    .split(/\n\s*\n/)
+    .map((group) => group.split("\n").map((line) => line.trim()).filter(Boolean))
+    .filter((group) => group.length)
+    .map((group) => {
+      const bullets = group.map((line) => line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/));
+      if (bullets.every(Boolean)) {
+        return `<ul>${bullets.map((bullet) => `<li>${esc(bullet[1])}</li>`).join("")}</ul>`;
+      }
+      return `<p>${group.map(esc).join("<br>")}</p>`;
+    })
+    .join("");
+}
+
+function importedSectionHtml(key) {
+  return state.importedSections
+    .filter((importedSection) => importedSection.key === key && importedSection.content.trim())
+    .map((importedSection) => {
+      const title = importedSection.title.trim() || IMPORTED_SECTION_TITLES[key] || "Additional Information";
+      return section(esc(title), `<div class="imported-content">${importedContentHtml(importedSection.content)}</div>`);
+    })
+    .join("");
+}
+
+function combinedSection(title, key, body) {
+  return `${importedSectionHtml(key)}${section(title, body)}`;
+}
+
+function additionalImportedSectionsHtml() {
+  return state.importedSections
+    .filter((importedSection) => importedSection.key === "other" && importedSection.content.trim())
+    .map((importedSection) => {
+      const title = importedSection.title.trim() || "Additional Information";
+      return section(esc(title), `<div class="imported-content">${importedContentHtml(importedSection.content)}</div>`);
+    })
+    .join("");
 }
 
 function experienceHtml() {
@@ -410,15 +725,17 @@ function renderPreview() {
   const references = referencesHtml();
   const languages = languagesHtml();
   const contact = contactLine(profile);
-  const hasContent = profile.fullName || profile.headline || contact || summary || experience || projects || education || certifications || references || languages || skills.length;
+  const hasImportedContent = state.importedSections.some((importedSection) => importedSection.content.trim());
+  const hasContent = profile.fullName || profile.headline || contact || summary || experience || projects || education || certifications || references || languages || skills.length || hasImportedContent;
 
   const summaryBlock = section("Summary", summary ? `<p>${esc(summary)}</p>` : "");
-  const experienceBlock = section("Experience", experience);
-  const projectsBlock = section("Projects", projects);
-  const educationBlock = section("Education", education);
-  const certificationsBlock = section("Certifications & Training", certifications);
-  const referencesBlock = section("References", references);
-  const languagesBlock = section("Languages", languages);
+  const experienceBlock = combinedSection("Experience", "experience", experience);
+  const projectsBlock = combinedSection("Projects", "projects", projects);
+  const educationBlock = combinedSection("Education", "education", education);
+  const certificationsBlock = combinedSection("Certifications & Training", "certifications", certifications);
+  const referencesBlock = combinedSection("References", "references", references);
+  const languagesBlock = combinedSection("Languages", "languages", languages);
+  const additionalSections = additionalImportedSectionsHtml();
   const skillsBlock = section(
     "Skills",
     skills.length ? `<p>${esc(skills.join(", "))}</p>` : ""
@@ -440,7 +757,7 @@ function renderPreview() {
     return;
   }
 
-  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}`;
+  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}${additionalSections}`;
   const modernPhoto = photoMarkup(profile, "modern-photo") || (
     state.showDemoPortrait
       ? '<div class="profile-photo modern-photo demo-portrait" role="img" aria-label="Example portrait placeholder">MK</div>'
@@ -457,7 +774,7 @@ function renderPreview() {
         ${profile.headline.trim() ? `<p class="side-headline">${esc(profile.headline.trim())}</p>` : ""}
         ${section("Contact", contactParts(profile))}
         ${section("Skills", sideSkills)}
-        ${section("Languages", languages)}
+        ${languagesBlock}
       </aside>
       <div class="main">
         ${summaryBlock}
@@ -466,6 +783,7 @@ function renderPreview() {
         ${educationBlock}
         ${certificationsBlock}
         ${referencesBlock}
+        ${additionalSections}
       </div>
     </div>
   `;
@@ -479,7 +797,7 @@ function renderPreview() {
       ${photoMarkup(profile, "executive-photo")}
     </div>
     <div class="executive-rule"></div>
-    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}
+    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}${additionalSections}
   `;
   papers.creative.innerHTML = `
     <header class="creative-header">
@@ -491,8 +809,8 @@ function renderPreview() {
       ${photoMarkup(profile, "creative-photo")}
     </header>
     <div class="creative-layout">
-      <aside class="creative-side">${section("Skills", sideSkills)}${section("Languages", languages)}</aside>
-      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}</div>
+      <aside class="creative-side">${section("Skills", sideSkills)}${languagesBlock}</aside>
+      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}${additionalSections}</div>
     </div>
   `;
   updateResumeChecklist();
@@ -531,8 +849,8 @@ function updateResumeChecklist() {
     ["Email or phone", Boolean(state.profile.email.trim() || state.profile.phone.trim())],
     ["Target role", Boolean(state.profile.headline.trim())],
     ["Professional summary", Boolean(state.profile.summary.trim())],
-    ["Relevant experience or projects", hasAnyEntryValue(state.experience, ["role", "company", "bullets"]) || hasAnyEntryValue(state.projects, ["name", "details"])],
-    ["Education or certifications", hasAnyEntryValue(state.education, ["school", "credential"]) || hasAnyEntryValue(state.certifications, ["title", "issuer"])],
+    ["Relevant experience or projects", hasAnyEntryValue(state.experience, ["role", "company", "bullets"]) || hasAnyEntryValue(state.projects, ["name", "details"]) || hasImportedSection("experience") || hasImportedSection("projects")],
+    ["Education or certifications", hasAnyEntryValue(state.education, ["school", "credential"]) || hasAnyEntryValue(state.certifications, ["title", "issuer"]) || hasImportedSection("education") || hasImportedSection("certifications")],
     ["Relevant skills", Boolean(skillList(state.skills).length)]
   ];
   const completed = checks.filter(([, done]) => done).length;
@@ -543,6 +861,10 @@ function updateResumeChecklist() {
       <span>${label}</span>
     </li>
   `).join("");
+}
+
+function hasImportedSection(key) {
+  return state.importedSections.some((importedSection) => importedSection.key === key && importedSection.content.trim());
 }
 
 function hasAnyEntryValue(entries, fields) {
@@ -572,6 +894,7 @@ function updateKeywordSuggestions() {
   const resumeText = [
     ...Object.entries(state.profile).filter(([key]) => key !== "photoDataUrl").map(([, value]) => value),
     state.skills,
+    ...state.importedSections.map((section) => section.content),
     ...state.experience.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
     ...state.projects.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
     ...state.education.flatMap((item) => Object.entries(item).filter(([key]) => key !== "id").map(([, value]) => value)),
@@ -722,6 +1045,79 @@ document.querySelector("#add-language").addEventListener("click", () => {
 });
 
 document.querySelector("#job-description").addEventListener("input", updateKeywordSuggestions);
+
+resumeUpload.addEventListener("change", async () => {
+  const file = resumeUpload.files[0];
+  if (!file) return;
+
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (!["pdf", "docx"].includes(extension)) {
+    resumeImportStatus.textContent = "Choose a PDF or DOCX file.";
+    resumeImportStatus.className = "import-status is-error";
+    resumeUpload.value = "";
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    resumeImportStatus.textContent = "Choose a file smaller than 20 MB.";
+    resumeImportStatus.className = "import-status is-error";
+    resumeUpload.value = "";
+    return;
+  }
+  if (file.size === 0) {
+    resumeImportStatus.textContent = "The selected file is empty. Choose another CV.";
+    resumeImportStatus.className = "import-status is-error";
+    resumeUpload.value = "";
+    return;
+  }
+  if (hasResumeData(state) && !window.confirm("Importing this CV will replace the resume currently in the editor. Continue?")) {
+    resumeImportStatus.textContent = "Import cancelled. Your current CV is unchanged.";
+    resumeImportStatus.className = "import-status";
+    resumeUpload.value = "";
+    return;
+  }
+
+  resumeUpload.disabled = true;
+  resumeImportStatus.textContent = `Reading ${file.name} locally…`;
+  resumeImportStatus.className = "import-status";
+  try {
+    const extractedText = extension === "pdf"
+      ? await extractPdfText(file)
+      : await extractDocxText(file);
+    if (extractedText.length > 1000000) {
+      throw new Error("The extracted text is larger than this editor can safely save. Please upload a shorter CV.");
+    }
+    const parsed = parseImportedResume(extractedText);
+    const importedState = blankState();
+    importedState.template = state.template;
+    importedState.accent = state.accent;
+    importedState.profile = parsed.profile;
+    importedState.skills = parsed.skills;
+    importedState.importedSections = parsed.importedSections;
+    const previousState = state;
+    state = importedState;
+    try {
+      saveState();
+    } catch (error) {
+      state = previousState;
+      throw new Error(`Your current CV was kept, but the imported CV could not be saved in this browser. ${error.message}`);
+    }
+    photoInput.value = "";
+    renderLists();
+    fillProfile();
+    renderPreview();
+    updateKeywordSuggestions();
+    const sectionCount = parsed.importedSections.length + (parsed.profile.summary ? 1 : 0) + (parsed.skills ? 1 : 0);
+    resumeImportStatus.textContent = `Imported ${file.name}. ${sectionCount} sections found. Review the extracted text below and check each template preview.`;
+    resumeImportStatus.className = "import-status is-success";
+    importedSectionsList.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (error) {
+    resumeImportStatus.textContent = `Could not import this file. ${error.message}`;
+    resumeImportStatus.className = "import-status is-error";
+  } finally {
+    resumeUpload.disabled = false;
+    resumeUpload.value = "";
+  }
+});
 
 photoInput.addEventListener("change", async () => {
   const file = photoInput.files[0];
