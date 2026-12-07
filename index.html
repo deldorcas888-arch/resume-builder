@@ -162,7 +162,7 @@
           <h2>Pick a design and make it yours</h2>
           <p class="preview-help">Preview each style with your details. Select one, then customize its accent color.</p>
         </div>
-        <span class="price-tag">PGK 30</span>
+        <span class="price-tag">Pricing unavailable</span>
       </div>
 
       <div class="preview-grid">
@@ -215,54 +215,16 @@
       <div class="download-panel">
         <div>
           <strong id="selection-label">ATS Friendly selected</strong>
-          <p id="payment-note">Payment setup is a preview only. Secure payment verification and PDF delivery are not configured yet.</p>
+          <p id="payment-note">Payments and PDF delivery are unavailable. Do not send money; secure server-side checkout and payment verification are not configured.</p>
         </div>
         <div class="download-actions">
           <button type="button" id="print" class="ghost" disabled>PDF export unavailable</button>
-          <button type="button" id="checkout" class="primary">Preview payment setup</button>
+          <button type="button" id="checkout" class="primary" disabled>Payments unavailable</button>
         </div>
       </div>
     </section>
     </main>
   </div>
-
-  <dialog id="payment-modal" class="payment-modal" aria-labelledby="payment-title">
-    <div class="payment-modal-header">
-      <div>
-        <p class="eyebrow">Payment setup preview</p>
-        <h2 id="payment-title">Unlock your PDF</h2>
-      </div>
-      <button type="button" id="close-payment-modal" class="modal-close" aria-label="Close payment dialog">&times;</button>
-    </div>
-
-    <p class="prototype-warning"><strong>Prototype only.</strong> Do not send money using this sample code. There is no registered payment request or payment verification yet, and PDF export remains locked.</p>
-
-    <div class="payment-summary">
-      <span>Selected design</span><strong id="payment-template">ATS Friendly</strong>
-      <span>Amount</span><strong>PGK 30</strong>
-    </div>
-
-    <section class="reference-card" aria-label="Sample payment reference">
-      <span>Sample reference (not registered)</span>
-      <code id="payment-reference">CV-0000</code>
-      <p>A real reference must be issued and recorded by the payment server to be unique and verifiable.</p>
-    </section>
-
-    <section class="payment-destinations">
-      <h3>Payment instructions (placeholders)</h3>
-      <p><strong>NBC Bank:</strong> Merchant/account details will be configured before launch.</p>
-      <p><strong>Digicel CellMoni:</strong> Merchant number will be configured before launch.</p>
-      <p>In production, use the issued reference with your transfer so an administrator can confirm the payment.</p>
-    </section>
-
-    <section class="unlock-preview">
-      <h3>Payment verification and unlock</h3>
-      <label for="unlock-pin">6-digit unlock PIN</label>
-      <input id="unlock-pin" inputmode="numeric" autocomplete="one-time-code" placeholder="Available after backend setup" disabled>
-      <button type="button" class="primary" disabled>Verify and download PDF</button>
-      <p>Manual approval and PIN validation will be server-side. No admin approval page or unlock service is active yet.</p>
-    </section>
-  </dialog>
 
   <dialog id="template-modal" class="template-modal" aria-labelledby="template-modal-title">
     <div class="template-modal-header">
@@ -276,15 +238,14 @@
       <button type="button" id="previous-template" class="ghost" aria-label="Previous template">Previous</button>
       <button type="button" id="next-template" class="ghost" aria-label="Next template">Next</button>
       <span id="template-modal-status"></span>
-      <button type="button" id="modal-print" class="primary">Pay to print</button>
+      <button type="button" id="modal-print" class="primary" disabled>Payments unavailable</button>
     </div>
     <div class="template-modal-body">
       <div id="template-modal-paper" class="paper"></div>
     </div>
   </dialog>
 
-  <script src="assets/vendor/pdf.min.js"></script>
   <script src="assets/vendor/mammoth.browser.min.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

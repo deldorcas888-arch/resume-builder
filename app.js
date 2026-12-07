@@ -1,3 +1,5 @@
+import * as pdfjsLib from "./assets/vendor/pdf.mjs";
+
 const STORAGE_KEY = "resume-studio-v1";
 
 const editor = document.querySelector("#editor");
@@ -26,17 +28,13 @@ const removePhotoButton = document.querySelector("#remove-photo");
 const resumeUpload = document.querySelector("#resume-upload");
 const resumeImportStatus = document.querySelector("#resume-import-status");
 const importedSectionsList = document.querySelector("#imported-sections-list");
-const paymentModal = document.querySelector("#payment-modal");
 const templateModal = document.querySelector("#template-modal");
 const templateModalTitle = document.querySelector("#template-modal-title");
 const templateModalPaper = document.querySelector("#template-modal-paper");
 const templateModalStatus = document.querySelector("#template-modal-status");
-const demoPaymentReferences = new Set();
 let photoImportVersion = 0;
 
-if (window.pdfjsLib) {
-  window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("assets/vendor/pdf.worker.min.js", document.baseURI).toString();
-}
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("assets/vendor/pdf.worker.mjs", document.baseURI).toString();
 
 const savedState = loadState();
 let state = normalizeState(savedState);
@@ -254,14 +252,13 @@ function normalizeImportedText(text) {
 }
 
 async function extractPdfText(file) {
-  if (!window.pdfjsLib) throw new Error("The PDF reader could not be loaded. Reload the page and try again.");
-  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-  if (pdf.numPages > 40) {
-    await pdf.destroy();
-    throw new Error("This PDF has more than 40 pages. Please upload a shorter CV.");
-  }
-
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   try {
+    const pdf = await loadingTask.promise;
+    if (pdf.numPages > 40) {
+      throw new Error("This PDF has more than 40 pages. Please upload a shorter CV.");
+    }
+
     const pages = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
@@ -290,7 +287,7 @@ async function extractPdfText(file) {
     }
     return normalizeImportedText(pages.join("\n\n"));
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 }
 
@@ -485,16 +482,6 @@ function parseImportedResume(text) {
 
 function uid() {
   return Math.random().toString(36).slice(2, 9);
-}
-
-function createDemoPaymentReference() {
-  if (demoPaymentReferences.size >= 10000) demoPaymentReferences.clear();
-  const randomValue = new Uint32Array(1);
-  window.crypto.getRandomValues(randomValue);
-  let suffix = randomValue[0] % 10000;
-  while (demoPaymentReferences.has(suffix)) suffix = (suffix + 1) % 10000;
-  demoPaymentReferences.add(suffix);
-  return `CV-${String(suffix).padStart(4, "0")}`;
 }
 
 function loadState() {
@@ -1437,24 +1424,6 @@ document.querySelector("#reset").addEventListener("click", () => {
   updateKeywordSuggestions();
 });
 
-document.querySelector("#print").addEventListener("click", () => {
-  window.print();
-});
-
-document.querySelector("#checkout").addEventListener("click", () => {
-  document.querySelector("#payment-template").textContent = TEMPLATE_NAMES[state.template];
-  document.querySelector("#payment-reference").textContent = createDemoPaymentReference();
-  paymentModal.showModal();
-});
-
-document.querySelector("#close-payment-modal").addEventListener("click", () => {
-  paymentModal.close();
-});
-
-paymentModal.addEventListener("click", (event) => {
-  if (event.target === paymentModal) paymentModal.close();
-});
-
 document.querySelector("#close-template-modal").addEventListener("click", () => {
   templateModal.close();
 });
@@ -1465,11 +1434,6 @@ templateModal.addEventListener("click", (event) => {
 
 document.querySelector("#previous-template").addEventListener("click", () => moveTemplatePreview(-1));
 document.querySelector("#next-template").addEventListener("click", () => moveTemplatePreview(1));
-document.querySelector("#modal-print").addEventListener("click", () => {
-  document.querySelector("#payment-template").textContent = TEMPLATE_NAMES[state.template];
-  document.querySelector("#payment-reference").textContent = createDemoPaymentReference();
-  paymentModal.showModal();
-});
 
 fillProfile();
 renderLists();
