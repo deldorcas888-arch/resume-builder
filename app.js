@@ -44,6 +44,13 @@ if (savedState === null || (!state.resumeWasCleared && !hasResumeData(state))) {
   state = normalizeState(exampleState("modern"));
   saveState();
 }
+if (savedState && Array.isArray(savedState.importedSections) && savedState.importedSections.some((section) => (
+  section &&
+  section.key === "other" &&
+  /^additional information$/i.test(String(section.title ?? "").trim())
+))) {
+  saveState();
+}
 if (!TEMPLATE_NAMES[state.template]) state.template = "ats";
 
 function hasResumeData(candidate) {
@@ -100,6 +107,36 @@ function normalizeState(saved) {
       }))
       .filter((section) => section.content.trim())
     : [];
+  const profile = {
+    ...defaults.profile,
+    ...(saved.profile && typeof saved.profile === "object" && !Array.isArray(saved.profile) ? saved.profile : {})
+  };
+  const addressSection = importedSections.find((section) => (
+    section.key === "other" && /^(?:additional information|imported cv details)$/i.test(section.title.trim())
+  ));
+  if (addressSection) {
+    const lines = addressSection.content.split("\n");
+    const addressIndex = lines.findIndex((line) => /^\s*(?:address|location)\s*:/i.test(line));
+    if (addressIndex >= 0) {
+      const address = lines[addressIndex].replace(/^\s*(?:address|location)\s*:\s*/i, "").trim();
+      if (address) {
+        const existingLocation = String(profile.location ?? "").trim();
+        if (!existingLocation) profile.location = address;
+        else if (!existingLocation.toLowerCase().includes(address.toLowerCase())) {
+          profile.location = `${existingLocation}, ${address}`;
+        }
+        lines.splice(addressIndex, 1);
+        addressSection.content = lines.join("\n").trim();
+        if (!addressSection.content) importedSections.splice(importedSections.indexOf(addressSection), 1);
+      }
+    }
+  }
+  const additionalInfoIndex = importedSections.findIndex((section) => (
+    section.key === "other" && /^additional information$/i.test(section.title.trim())
+  ));
+  if (additionalInfoIndex >= 0 && String(profile.location ?? "").trim()) {
+    importedSections.splice(additionalInfoIndex, 1);
+  }
   let skills = typeof saved.skills === "string" ? saved.skills : defaults.skills;
   const educationSection = importedSections.find((section) => section.key === "education");
   if (educationSection && !skills.trim()) {
@@ -129,10 +166,6 @@ function normalizeState(saved) {
       if (!experienceSection.content) importedSections.splice(importedSections.indexOf(experienceSection), 1);
     }
   }
-  const profile = {
-    ...defaults.profile,
-    ...(saved.profile && typeof saved.profile === "object" && !Array.isArray(saved.profile) ? saved.profile : {})
-  };
   if (/^(?:phone|mobile|tel|email|address)\s*:/i.test(String(profile.headline ?? "").trim())) {
     profile.headline = "";
   }
@@ -379,8 +412,11 @@ function parseImportedResume(text) {
     .flatMap((line) => line.split(/[|•]/))
     .map((part) => part.trim())
     .filter((part) => part && !/@|https?:\/\/|www\.|linkedin\.com|github\.com/i.test(part) && !/\d{7,}/.test(part));
+  const address = headerParts.find((part) => /^(?:address|location)\s*:/i.test(part))
+    ?.replace(/^(?:address|location)\s*:\s*/i, "")
+    .trim() || "";
   const ignoredHeader = new Set(["resume", "curriculum vitae", "curriculum vitae of", "cv"]);
-  const candidates = headerParts.filter((part) => !ignoredHeader.has(part.toLowerCase()));
+  const candidates = headerParts.filter((part) => !ignoredHeader.has(part.toLowerCase()) && !/^(?:address|location)\s*:/i.test(part));
   const name = candidates.find((part) => part.length <= 60 && part.split(/\s+/).length <= 6) || "";
   const headline = candidates.find((part) => (
     part !== name &&
@@ -437,7 +473,7 @@ function parseImportedResume(text) {
       headline,
       email: email ? email[0] : "",
       phone: phone || "",
-      location: "",
+      location: address,
       website: website ? website[0].replace(/[),.;]+$/, "") : "",
       photoDataUrl: "",
       summary
