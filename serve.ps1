@@ -2,6 +2,19 @@ $ErrorActionPreference = "Stop"
 
 $root = [IO.Path]::GetFullPath($PSScriptRoot)
 $rootPrefix = $root.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+$publicFiles = @{
+  "index.html" = "index.html"
+  "styles.css" = "styles.css"
+  "app.js" = "app.js"
+  "assets/ibs-campus-1.jpg" = "assets\ibs-campus-1.jpg"
+  "assets/ibs-campus-2.jpg" = "assets\ibs-campus-2.jpg"
+  "assets/ibs-campus-3.jpg" = "assets\ibs-campus-3.jpg"
+  "assets/ibs-campus-aerial.jpg" = "assets\ibs-campus-aerial.jpg"
+  "assets/ibs-university-logo.png" = "assets\ibs-university-logo.png"
+  "assets/vendor/mammoth.browser.min.js" = "assets\vendor\mammoth.browser.min.js"
+  "assets/vendor/pdf.mjs" = "assets\vendor\pdf.mjs"
+  "assets/vendor/pdf.worker.mjs" = "assets\vendor\pdf.worker.mjs"
+}
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:8765/")
 $listener.Start()
@@ -13,7 +26,6 @@ $contentTypes = @{
   ".js" = "text/javascript"
   ".mjs" = "text/javascript"
   ".png" = "image/png"
-  ".txt" = "text/plain"
 }
 
 Write-Host "IBSUniversity CDC CV Builder is available at http://127.0.0.1:8765/ (press Ctrl+C to stop)."
@@ -22,17 +34,24 @@ try {
   while ($listener.IsListening) {
     $context = $listener.GetContext()
     try {
+      $context.Response.Headers["X-Content-Type-Options"] = "nosniff"
+      $context.Response.Headers["Referrer-Policy"] = "no-referrer"
       if ($context.Request.HttpMethod -ne "GET") {
         $context.Response.StatusCode = 405
         continue
       }
 
-      $relativePath = [Uri]::UnescapeDataString($context.Request.Url.LocalPath.TrimStart("/"))
+      $relativePath = [Uri]::UnescapeDataString($context.Request.Url.LocalPath.TrimStart("/")).Replace("\", "/")
       if ([string]::IsNullOrWhiteSpace($relativePath)) {
         $relativePath = "index.html"
       }
 
-      $filePath = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $relativePath))
+      if (!$publicFiles.ContainsKey($relativePath)) {
+        $context.Response.StatusCode = 404
+        continue
+      }
+
+      $filePath = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $publicFiles[$relativePath]))
       if (!$filePath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
         $context.Response.StatusCode = 403
         continue

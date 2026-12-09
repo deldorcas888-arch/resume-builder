@@ -1,6 +1,5 @@
 import * as pdfjsLib from "./assets/vendor/pdf.mjs";
 
-const STORAGE_KEY = "resume-studio-v1";
 const DEFAULT_ACCENT = "#242379";
 
 const editor = document.querySelector("#editor");
@@ -33,28 +32,19 @@ const templateModal = document.querySelector("#template-modal");
 const templateModalTitle = document.querySelector("#template-modal-title");
 const templateModalPaper = document.querySelector("#template-modal-paper");
 const templateModalStatus = document.querySelector("#template-modal-status");
+const downloadStatus = document.querySelector("#download-status");
+const printButton = document.querySelector("#print");
+const modalPrintButton = document.querySelector("#modal-print");
 let photoImportVersion = 0;
+let resumeImportVersion = 0;
+let legacyStorageClearFailed = false;
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("assets/vendor/pdf.worker.mjs", document.baseURI).toString();
 
-const savedState = loadState();
-let state = normalizeState(savedState);
-if (savedState === null || (!state.resumeWasCleared && !hasResumeData(state))) {
-  state = normalizeState(exampleState("modern"));
-  saveState();
-}
-if (savedState && Array.isArray(savedState.importedSections) && savedState.importedSections.some((section) => (
-  section &&
-  section.key === "other" &&
-  /^additional information$/i.test(String(section.title ?? "").trim())
-))) {
-  saveState();
-}
+clearLegacySavedData();
+let state = normalizeState(null);
+state = normalizeState(exampleState("modern"));
 if (!TEMPLATE_NAMES[state.template]) state.template = "ats";
-if (state.accent === "#ce1126") {
-  state.accent = DEFAULT_ACCENT;
-  saveState();
-}
 
 function hasResumeData(candidate) {
   const profileHasContent = Object.values(candidate.profile)
@@ -74,7 +64,6 @@ function blankState() {
     template: "ats",
     accent: DEFAULT_ACCENT,
     showDemoPortrait: false,
-    resumeWasCleared: false,
     profile: {
       fullName: "",
       headline: "",
@@ -176,7 +165,6 @@ function normalizeState(saved) {
     ...defaults,
     ...saved,
     showDemoPortrait: saved.showDemoPortrait === true,
-    resumeWasCleared: saved.resumeWasCleared === true,
     importedSections,
     skills,
     profile,
@@ -194,7 +182,6 @@ function exampleState(template = state.template || "ats") {
     template,
     accent: state.accent || DEFAULT_ACCENT,
     showDemoPortrait: true,
-    resumeWasCleared: false,
     profile: {
       fullName: "Miriam Kila",
       headline: "Information Technology Graduate",
@@ -489,17 +476,46 @@ function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
-function loadState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    return null;
+function clearLegacySavedData() {
+  for (const storageName of ["localStorage", "sessionStorage"]) {
+    try {
+      const storage = window[storageName];
+      storage.removeItem("resume-studio-v1");
+      storage.removeItem("resume-studio-cleared-v1");
+    } catch (error) {
+      legacyStorageClearFailed = true;
+      console.error("Could not remove a previous saved CV from browser storage.", { storageName, error });
+      downloadStatus.textContent = "This browser could not remove a draft saved by an earlier version. Clear this site's browser data before continuing.";
+    }
   }
 }
 
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function cancelPendingResumeImport() {
+  resumeImportVersion += 1;
+  resumeUpload.disabled = false;
+  resumeUpload.value = "";
+  printButton.disabled = false;
+  modalPrintButton.disabled = false;
+}
+
+function clearResumeDraft(status) {
+  cancelPendingResumeImport();
+  photoImportVersion += 1;
+  photoInput.value = "";
+  photoInput.disabled = false;
+  document.querySelector("#job-description").value = "";
+  state = blankState();
+  resumeImportStatus.textContent = "Import a PDF or DOCX to begin. Extracted text stays in memory only.";
+  resumeImportStatus.className = "import-status";
+  fillProfile();
+  renderLists();
+  renderPreview();
+  updateKeywordSuggestions();
+  templateModal.close();
+  templateModalPaper.replaceChildren();
+  downloadStatus.textContent = legacyStorageClearFailed
+    ? `${status} An older saved draft could not be removed; clear this site's browser data before ending the session.`
+    : status;
 }
 
 function esc(value) {
@@ -627,10 +643,10 @@ function fillProfile() {
   }
   const hasPhoto = Boolean(state.profile.photoDataUrl);
   photoStatus.textContent = hasPhoto
-    ? "Photo ready and saved in this browser. Photo expectations vary by country and employer; ATS Friendly stays photo-free."
+    ? "Photo ready in this tab's memory. It is not uploaded or saved. Photo expectations vary by country and employer; ATS Friendly stays photo-free."
     : state.showDemoPortrait
       ? "The Modern example uses initials as a portrait placeholder. Add your own photo to personalize it; ATS Friendly stays photo-free."
-      : "A clear, professional headshot works best. Photo expectations vary by country and employer. Photos are resized on this device and saved in this browser only; ATS Friendly stays photo-free.";
+      : "A clear, professional headshot works best. Photo expectations vary by country and employer. Photos are resized in this tab's memory, not uploaded or saved; ATS Friendly stays photo-free.";
   removePhotoButton.disabled = !hasPhoto;
   document.querySelector("#skills").value = state.skills;
   accentInput.value = state.accent;
@@ -1041,15 +1057,14 @@ function renderPreview() {
 function resizePaperPreviews() {
   for (const paper of Object.values(papers)) {
     const frame = paper.parentElement;
-    const scale = Math.min(0.46, frame.clientWidth / paper.offsetWidth);
+    const scale = Math.min(0.42, frame.clientWidth / paper.offsetWidth);
     paper.style.setProperty("--preview-scale", String(scale));
-    frame.style.height = `${Math.ceil(Math.min(520, paper.offsetHeight * scale))}px`;
+    frame.style.height = `${Math.ceil(Math.min(470, paper.offsetHeight * scale))}px`;
   }
 }
 
 function openTemplatePreview(template) {
   state.template = template;
-  saveState();
   fillProfile();
   templateModalTitle.textContent = TEMPLATE_NAMES[template];
   templateModalStatus.textContent = "Close to choose another design";
@@ -1209,7 +1224,6 @@ editor.addEventListener("input", (event) => {
     if (card) updateItem(card.dataset.kind, card.dataset.id, target.name, target.value);
   }
 
-  saveState();
   renderPreview();
 });
 
@@ -1219,49 +1233,42 @@ editor.addEventListener("click", (event) => {
   const card = button.closest("[data-kind]");
   const kind = button.dataset.remove;
   state[kind] = state[kind].filter((entry) => entry.id !== card.dataset.id);
-  saveState();
   renderLists();
   renderPreview();
 });
 
 document.querySelector("#add-experience").addEventListener("click", () => {
   state.experience.push({ id: uid(), role: "", company: "", location: "", start: "", end: "", bullets: "" });
-  saveState();
   renderLists();
   renderPreview();
 });
 
 document.querySelector("#add-project").addEventListener("click", () => {
   state.projects.push({ id: uid(), name: "", date: "", link: "", details: "" });
-  saveState();
   renderLists();
   renderPreview();
 });
 
 document.querySelector("#add-education").addEventListener("click", () => {
   state.education.push({ id: uid(), school: "", credential: "", start: "", end: "", detail: "" });
-  saveState();
   renderLists();
   renderPreview();
 });
 
 document.querySelector("#add-certification").addEventListener("click", () => {
   state.certifications.push({ id: uid(), title: "", issuer: "", date: "" });
-  saveState();
   renderLists();
   renderPreview();
 });
 
 document.querySelector("#add-reference").addEventListener("click", () => {
   state.references.push({ id: uid(), name: "", relationship: "", organization: "", email: "", phone: "" });
-  saveState();
   renderLists();
   renderPreview();
 });
 
 document.querySelector("#add-language").addEventListener("click", () => {
   state.languages.push({ id: uid(), name: "", proficiency: "" });
-  saveState();
   renderLists();
   renderPreview();
 });
@@ -1298,15 +1305,19 @@ resumeUpload.addEventListener("change", async () => {
     return;
   }
 
+  const importVersion = ++resumeImportVersion;
   resumeUpload.disabled = true;
-  resumeImportStatus.textContent = `Reading ${file.name} locally…`;
+  printButton.disabled = true;
+  modalPrintButton.disabled = true;
+  resumeImportStatus.textContent = `Reading ${file.name} in this tab…`;
   resumeImportStatus.className = "import-status";
   try {
     const extractedText = extension === "pdf"
       ? await extractPdfText(file)
       : await extractDocxText(file);
+    if (importVersion !== resumeImportVersion) return;
     if (extractedText.length > 1000000) {
-      throw new Error("The extracted text is larger than this editor can safely save. Please upload a shorter CV.");
+      throw new Error("The extracted text is too large for this editor to safely handle. Please upload a shorter CV.");
     }
     const parsed = parseImportedResume(extractedText);
     const importedState = blankState();
@@ -1315,14 +1326,7 @@ resumeUpload.addEventListener("change", async () => {
     importedState.profile = parsed.profile;
     importedState.skills = parsed.skills;
     importedState.importedSections = parsed.importedSections;
-    const previousState = state;
     state = importedState;
-    try {
-      saveState();
-    } catch (error) {
-      state = previousState;
-      throw new Error(`Your current CV was kept, but the imported CV could not be saved in this browser. ${error.message}`);
-    }
     photoInput.value = "";
     renderLists();
     fillProfile();
@@ -1333,11 +1337,16 @@ resumeUpload.addEventListener("change", async () => {
     resumeImportStatus.className = "import-status is-success";
     importedSectionsList.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (error) {
+    if (importVersion !== resumeImportVersion) return;
     resumeImportStatus.textContent = `Could not import this file. ${error.message}`;
     resumeImportStatus.className = "import-status is-error";
   } finally {
-    resumeUpload.disabled = false;
-    resumeUpload.value = "";
+    if (importVersion === resumeImportVersion) {
+      resumeUpload.disabled = false;
+      resumeUpload.value = "";
+      printButton.disabled = false;
+      modalPrintButton.disabled = false;
+    }
   }
 });
 
@@ -1364,7 +1373,6 @@ photoInput.addEventListener("change", async () => {
     if (importVersion !== photoImportVersion) return;
     state.profile.photoDataUrl = photoDataUrl;
     state.showDemoPortrait = false;
-    saveState();
     fillProfile();
     renderPreview();
   } catch (error) {
@@ -1381,7 +1389,6 @@ removePhotoButton.addEventListener("click", () => {
   state.profile.photoDataUrl = "";
   state.showDemoPortrait = false;
   photoInput.value = "";
-  saveState();
   fillProfile();
   renderPreview();
 });
@@ -1398,17 +1405,16 @@ document.querySelector(".preview-grid").addEventListener("click", (event) => {
 
 accentInput.addEventListener("input", () => {
   state.accent = accentInput.value;
-  saveState();
   fillProfile();
   renderPreview();
 });
 
 document.querySelector("#example").addEventListener("click", () => {
+  cancelPendingResumeImport();
   photoImportVersion += 1;
   photoInput.value = "";
   document.querySelector("#job-description").value = "";
   state = exampleState();
-  saveState();
   fillProfile();
   renderLists();
   renderPreview();
@@ -1416,29 +1422,24 @@ document.querySelector("#example").addEventListener("click", () => {
 });
 
 document.querySelector("#reset").addEventListener("click", () => {
-  if (!confirm("Clear this resume from the page and from this browser?")) return;
-  photoImportVersion += 1;
-  photoInput.value = "";
-  document.querySelector("#job-description").value = "";
-  state = blankState();
-  state.resumeWasCleared = true;
-  saveState();
-  fillProfile();
-  renderLists();
-  renderPreview();
-  updateKeywordSuggestions();
+  if (!confirm("Clear this resume from the page?")) return;
+  clearResumeDraft("Your CV draft was cleared from this tab.");
 });
 
 document.querySelector("#close-template-modal").addEventListener("click", () => {
   templateModal.close();
 });
 
-document.querySelector("#print").addEventListener("click", () => {
+printButton.addEventListener("click", () => {
   window.print();
 });
 
-document.querySelector("#modal-print").addEventListener("click", () => {
+modalPrintButton.addEventListener("click", () => {
   window.print();
+});
+
+window.addEventListener("afterprint", () => {
+  clearResumeDraft("The PDF dialog closed. Your CV draft has been cleared from this tab.");
 });
 
 templateModal.addEventListener("click", (event) => {

@@ -16,7 +16,7 @@
         <div class="brand">
           <p class="eyebrow">IBSUniversity · Career Development Centre (CDC)</p>
           <h1>Build your CV. Download it. Take the next step.</h1>
-          <p class="brand-tagline">A free CV builder for IBSUniversity students. Your work stays in this browser.</p>
+          <p class="brand-tagline">A free CV builder for IBSUniversity students. Your draft stays in this tab’s memory; it isn’t uploaded or saved. It clears when the PDF dialog closes.</p>
         </div>
       </div>
       <div class="toolbar">
@@ -45,7 +45,7 @@
           <span class="upload-formats">PDF or DOCX · up to 20 MB</span>
           <input id="resume-upload" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
         </label>
-        <p class="field-help import-privacy">Your document stays in this browser. Text is imported; images and original formatting are not. You can add a profile photo separately.</p>
+        <p class="field-help import-privacy">Your document is processed in this tab and isn’t uploaded or saved. Only extracted text is held in memory until the PDF dialog closes; images and original formatting aren’t imported. You can add a profile photo separately.</p>
         <p id="resume-import-status" class="import-status" aria-live="polite">Importing replaces the current CV after you confirm.</p>
         <div id="imported-sections-list" class="imported-sections-list" hidden></div>
       </section>
@@ -63,7 +63,7 @@
         <div class="photo-upload">
           <label for="profile-photo">Add an ID or profile photo <span>(optional)</span></label>
           <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp">
-          <p id="photo-status" class="photo-status" aria-live="polite">A clear, professional headshot works best. Photo expectations vary by country and employer. Photos are resized on this device and saved in this browser only; ATS Friendly stays photo-free.</p>
+          <p id="photo-status" class="photo-status" aria-live="polite">A clear, professional headshot works best. Photo expectations vary by country and employer. Photos are resized in this tab’s memory, not uploaded or saved; ATS Friendly stays photo-free.</p>
           <button type="button" id="remove-photo" class="text-btn remove-photo" disabled>Remove photo</button>
         </div>
       </section>
@@ -217,6 +217,7 @@
         <div>
           <strong id="selection-label">ATS Friendly selected</strong>
           <p>Create your CV, then choose Download PDF. In the print dialog, select Save as PDF.</p>
+          <p id="download-status" class="download-status" aria-live="polite">Your draft exists only in this tab’s memory. It is cleared when you close the PDF dialog, whether you save the PDF or cancel.</p>
         </div>
         <div class="download-actions">
           <button type="button" id="print" class="primary">Download PDF</button>
