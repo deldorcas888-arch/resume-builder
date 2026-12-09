@@ -487,9 +487,53 @@ textarea { resize: vertical; }
   box-shadow: 0 10px 28px rgba(36, 35, 121, 0.08);
 }
 .download-panel p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.page-length-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.page-length-control select {
+  width: auto;
+  min-width: 190px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.download-panel .page-length-status { color: var(--ibsu-green); font-weight: 650; }
+.download-panel .page-length-status.is-warning { color: var(--ibsu-red); }
+.download-panel .page-length-note { font-size: 11px; }
 .download-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .primary:disabled,
 .ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.page-estimator {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  width: 186mm;
+  visibility: hidden;
+  pointer-events: none;
+}
+.page-estimator > .paper {
+  width: 186mm;
+  min-height: 0;
+  padding: 0;
+  transform: none;
+  box-shadow: none;
+}
+.page-estimator .template-modern .modern-layout { min-height: 0; }
+.page-estimator .template-modern .side,
+.page-estimator .template-modern .main { padding: 12mm 8mm; }
+.page-estimator .template-creative .creative-header { padding: 12mm; }
+.page-estimator .template-creative .creative-side,
+.page-estimator .template-creative .creative-main { padding: 12mm 8mm; }
 
 .modal-close {
   width: 36px;

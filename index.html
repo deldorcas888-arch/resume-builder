@@ -216,7 +216,16 @@
       <div class="download-panel">
         <div>
           <strong id="selection-label">ATS Friendly selected</strong>
-          <p>Create your CV, then choose Download PDF. In the print dialog, select Save as PDF.</p>
+          <p>Create your document, then choose Download PDF. In the print dialog, select Save as PDF.</p>
+          <label class="page-length-control" for="document-type">
+            Document format
+            <select id="document-type">
+              <option value="resume">Resume · 1–2 pages</option>
+              <option value="cv">CV · 2–3 pages</option>
+            </select>
+          </label>
+          <p id="page-length-status" class="page-length-status" aria-live="polite">Add details to see the estimated page count.</p>
+          <p class="page-length-note">Page count is an estimate. Check the print preview; browser settings can change pagination.</p>
           <p id="download-status" class="download-status" aria-live="polite">Your draft exists only in this tab’s memory. It is cleared when you close the PDF dialog, whether you save the PDF or cancel.</p>
         </div>
         <div class="download-actions">

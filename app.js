@@ -33,8 +33,14 @@ const templateModalTitle = document.querySelector("#template-modal-title");
 const templateModalPaper = document.querySelector("#template-modal-paper");
 const templateModalStatus = document.querySelector("#template-modal-status");
 const downloadStatus = document.querySelector("#download-status");
+const documentTypeInput = document.querySelector("#document-type");
+const pageLengthStatus = document.querySelector("#page-length-status");
 const printButton = document.querySelector("#print");
 const modalPrintButton = document.querySelector("#modal-print");
+const pageEstimator = document.createElement("div");
+pageEstimator.className = "page-estimator";
+pageEstimator.setAttribute("aria-hidden", "true");
+document.body.append(pageEstimator);
 let photoImportVersion = 0;
 let resumeImportVersion = 0;
 let legacyStorageClearFailed = false;
@@ -503,6 +509,7 @@ function clearResumeDraft(status) {
   photoImportVersion += 1;
   photoInput.value = "";
   photoInput.disabled = false;
+  documentTypeInput.value = "resume";
   document.querySelector("#job-description").value = "";
   state = blankState();
   resumeImportStatus.textContent = "Import a PDF or DOCX to begin. Extracted text stays in memory only.";
@@ -852,6 +859,41 @@ function combinedSection(title, key, body) {
   return `${importedSectionHtml(key)}${section(title, body)}`;
 }
 
+function updatePageLengthGuidance() {
+  const { minPages, maxPages, label } = documentTypeInput.value === "cv"
+    ? { minPages: 2, maxPages: 3, label: "CV" }
+    : { minPages: 1, maxPages: 2, label: "Resume" };
+  const hasContent = Boolean(
+    state.profile.fullName || state.profile.headline || contactLine(state.profile) ||
+    state.profile.summary || state.skills.trim() ||
+    ["experience", "projects", "education", "certifications", "references", "languages"]
+      .some((key) => state[key].length) ||
+    state.importedSections.some((importedSection) => importedSection.content.trim())
+  );
+  if (!hasContent) {
+    pageLengthStatus.textContent = "Add details to see the estimated page count.";
+    pageLengthStatus.classList.remove("is-warning");
+    return;
+  }
+
+  const paper = papers[state.template].cloneNode(true);
+  paper.removeAttribute("id");
+  pageEstimator.replaceChildren(paper);
+  const usablePageHeight = 273 * 96 / 25.4;
+  const estimatedPages = Math.max(1, Math.ceil(paper.getBoundingClientRect().height / usablePageHeight));
+
+  if (estimatedPages < minPages) {
+    pageLengthStatus.textContent = `Estimated ${estimatedPages} page. A ${label} should be ${minPages}–${maxPages} pages. Add only relevant detail if needed.`;
+    pageLengthStatus.classList.add("is-warning");
+  } else if (estimatedPages > maxPages) {
+    pageLengthStatus.textContent = `Estimated ${estimatedPages} pages, above the ${maxPages}-page ${label} limit. Shorten less relevant content before downloading.`;
+    pageLengthStatus.classList.add("is-warning");
+  } else {
+    pageLengthStatus.textContent = `Estimated ${estimatedPages} ${estimatedPages === 1 ? "page" : "pages"} — within the ${label} target of ${minPages}–${maxPages} pages.`;
+    pageLengthStatus.classList.remove("is-warning");
+  }
+}
+
 function experienceHtml() {
   return state.experience.map((job) => {
     const bullets = lines(job.bullets);
@@ -980,6 +1022,7 @@ function renderPreview() {
     for (const paper of Object.values(papers)) {
       paper.innerHTML = `<p class="empty-preview">Your live preview will appear here as you add your details.</p>`;
     }
+    updatePageLengthGuidance();
     updateResumeChecklist();
     return;
   }
@@ -1039,6 +1082,7 @@ function renderPreview() {
       <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}</div>
     </div>
   `;
+  updatePageLengthGuidance();
   updateResumeChecklist();
 }
 
@@ -1053,6 +1097,7 @@ function resizePaperPreviews() {
 
 function openTemplatePreview(template) {
   state.template = template;
+  updatePageLengthGuidance();
   fillProfile();
   templateModalTitle.textContent = TEMPLATE_NAMES[template];
   templateModalStatus.textContent = "Close to choose another design";
@@ -1262,6 +1307,7 @@ document.querySelector("#add-language").addEventListener("click", () => {
 });
 
 document.querySelector("#job-description").addEventListener("input", updateKeywordSuggestions);
+documentTypeInput.addEventListener("change", updatePageLengthGuidance);
 
 resumeUpload.addEventListener("change", async () => {
   const file = resumeUpload.files[0];
