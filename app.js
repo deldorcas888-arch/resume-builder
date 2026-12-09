@@ -1,6 +1,7 @@
 import * as pdfjsLib from "./assets/vendor/pdf.mjs";
 
 const STORAGE_KEY = "resume-studio-v1";
+const DEFAULT_ACCENT = "#242379";
 
 const editor = document.querySelector("#editor");
 const TEMPLATE_NAMES = {
@@ -50,6 +51,10 @@ if (savedState && Array.isArray(savedState.importedSections) && savedState.impor
   saveState();
 }
 if (!TEMPLATE_NAMES[state.template]) state.template = "ats";
+if (state.accent === "#ce1126") {
+  state.accent = DEFAULT_ACCENT;
+  saveState();
+}
 
 function hasResumeData(candidate) {
   const profileHasContent = Object.values(candidate.profile)
@@ -67,7 +72,7 @@ function hasResumeData(candidate) {
 function blankState() {
   return {
     template: "ats",
-    accent: "#ce1126",
+    accent: DEFAULT_ACCENT,
     showDemoPortrait: false,
     resumeWasCleared: false,
     profile: {
@@ -187,7 +192,7 @@ function normalizeState(saved) {
 function exampleState(template = state.template || "ats") {
   return {
     template,
-    accent: state.accent || "#ce1126",
+    accent: state.accent || DEFAULT_ACCENT,
     showDemoPortrait: true,
     resumeWasCleared: false,
     profile: {
@@ -214,7 +219,7 @@ function exampleState(template = state.template || "ats") {
     education: [
       {
         id: uid(),
-        school: "University of Papua New Guinea",
+        school: "IBSUniversity",
         credential: "Bachelor of Information Technology",
         start: "2022",
         end: "2025",
@@ -227,7 +232,7 @@ function exampleState(template = state.template || "ats") {
         id: uid(),
         name: "Ms. Helen Tovia",
         relationship: "Lecturer",
-        organization: "University of Papua New Guinea",
+        organization: "IBSUniversity",
         email: "helen.tovia@example.com",
         phone: ""
       }
@@ -1426,6 +1431,14 @@ document.querySelector("#reset").addEventListener("click", () => {
 
 document.querySelector("#close-template-modal").addEventListener("click", () => {
   templateModal.close();
+});
+
+document.querySelector("#print").addEventListener("click", () => {
+  window.print();
+});
+
+document.querySelector("#modal-print").addEventListener("click", () => {
+  window.print();
 });
 
 templateModal.addEventListener("click", (event) => {

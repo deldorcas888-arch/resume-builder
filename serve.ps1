@@ -16,7 +16,7 @@ $contentTypes = @{
   ".txt" = "text/plain"
 }
 
-Write-Host "Resume Studio is available at http://127.0.0.1:8765/ (press Ctrl+C to stop)."
+Write-Host "IBSUniversity CDC CV Builder is available at http://127.0.0.1:8765/ (press Ctrl+C to stop)."
 
 try {
   while ($listener.IsListening) {

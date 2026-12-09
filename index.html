@@ -3,25 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PNG CV Studio | Resume Studio</title>
+  <title>IBSUniversity CDC | Student CV Builder</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="page-shell">
     <header class="app-bar">
       <div class="brand-lockup">
-        <img class="png-flag" src="assets/papua-new-guinea-flag.jpg" alt="Papua New Guinea flag">
-        <img class="bird-emblem" src="assets/bird-of-paradise.jpg" alt="" aria-hidden="true">
+        <a class="brand-logo-link" href="https://ibsu.ac.pg/" target="_blank" rel="noopener noreferrer">
+          <img class="ibsu-logo" src="assets/ibs-university-logo.png" alt="IBSUniversity logo">
+        </a>
         <div class="brand">
-          <p class="eyebrow">Papua New Guinea · CV & Resume Studio</p>
-          <h1>Your skills. Your story. Your next step.</h1>
-          <p class="brand-tagline">A professional CV builder for Papua New Guinea and wherever opportunity takes you.</p>
+          <p class="eyebrow">IBSUniversity · Career Development Centre (CDC)</p>
+          <h1>Build your CV. Download it. Take the next step.</h1>
+          <p class="brand-tagline">A free CV builder for IBSUniversity students. Your work stays in this browser.</p>
         </div>
       </div>
       <div class="toolbar">
         <label class="accent-control">
           Template accent
-          <input type="color" id="accent" value="#ce1126" aria-label="Accent color">
+          <input type="color" id="accent" value="#242379" aria-label="Accent color">
         </label>
         <button type="button" id="example" class="ghost">Load example</button>
         <button type="button" id="reset" class="ghost">Clear</button>
@@ -31,7 +32,7 @@
     <main class="workspace">
     <form id="editor" class="editor" autocomplete="off">
       <div class="editor-intro">
-        <p class="eyebrow">Your details</p>
+        <p class="eyebrow">IBSUniversity students</p>
         <h2>Let's start with the basics</h2>
         <p>Create a CV that reflects your experience and goals. Your details update every template as you type.</p>
       </div>
@@ -162,7 +163,7 @@
           <h2>Pick a design and make it yours</h2>
           <p class="preview-help">Preview each style with your details. Select one, then customize its accent color.</p>
         </div>
-        <span class="price-tag">Pricing unavailable</span>
+        <span class="access-tag">Free student access</span>
       </div>
 
       <div class="preview-grid">
@@ -215,15 +216,17 @@
       <div class="download-panel">
         <div>
           <strong id="selection-label">ATS Friendly selected</strong>
-          <p id="payment-note">Payments and PDF delivery are unavailable. Do not send money; secure server-side checkout and payment verification are not configured.</p>
+          <p>Create your CV, then choose Download PDF. In the print dialog, select Save as PDF.</p>
         </div>
         <div class="download-actions">
-          <button type="button" id="print" class="ghost" disabled>PDF export unavailable</button>
-          <button type="button" id="checkout" class="primary" disabled>Payments unavailable</button>
+          <button type="button" id="print" class="primary">Download PDF</button>
         </div>
       </div>
     </section>
     </main>
+    <footer class="image-credit">
+      Campus photos and logo from the <a href="https://ibsu.ac.pg/" target="_blank" rel="noopener noreferrer">IBSUniversity official website</a>.
+    </footer>
   </div>
 
   <dialog id="template-modal" class="template-modal" aria-labelledby="template-modal-title">
@@ -238,7 +241,7 @@
       <button type="button" id="previous-template" class="ghost" aria-label="Previous template">Previous</button>
       <button type="button" id="next-template" class="ghost" aria-label="Next template">Next</button>
       <span id="template-modal-status"></span>
-      <button type="button" id="modal-print" class="primary" disabled>Payments unavailable</button>
+      <button type="button" id="modal-print" class="primary">Download PDF</button>
     </div>
     <div class="template-modal-body">
       <div id="template-modal-paper" class="paper"></div>

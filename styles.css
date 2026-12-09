@@ -1,15 +1,16 @@
 :root {
-  --ink: #171719;
-  --muted: #5d5654;
-  --line: #ded5d0;
-  --paper: #fffdf8;
-  --app: #eee5e0;
-  --panel: #fbf7f3;
-  --accent: #ce1126;
-  --png-red: #ce1126;
-  --png-black: #090909;
-  --png-gold: #fcd116;
-  --shadow: 0 18px 50px rgba(40, 32, 18, 0.14);
+  --ibsu-navy: #242379;
+  --ibsu-red: #d93c25;
+  --ibsu-orange: #df771c;
+  --ibsu-green: #208737;
+  --ink: #292938;
+  --muted: #696a6c;
+  --line: #d8d9e5;
+  --paper: #fff;
+  --app: #edeef6;
+  --panel: #f7f7fc;
+  --accent: var(--ibsu-navy);
+  --shadow: 0 18px 50px rgba(36, 35, 121, 0.14);
   font-family: "Segoe UI", "Source Sans 3", sans-serif;
 }
 
@@ -19,7 +20,7 @@ body {
   position: relative;
   margin: 0;
   color: var(--ink);
-  background: #f2e9e5;
+  background: #e8e9f3;
 }
 
 body::before {
@@ -29,8 +30,11 @@ body::before {
   inset: 0;
   pointer-events: none;
   background:
-    repeating-linear-gradient(135deg, rgba(252, 209, 22, 0.72) 0 2px, transparent 2px 12px),
-    linear-gradient(90deg, var(--png-red) 0 14px, transparent 14px calc(100% - 14px), var(--png-black) calc(100% - 14px) 100%);
+    linear-gradient(rgba(36, 35, 121, 0.28), rgba(36, 35, 121, 0.28)),
+    url("assets/ibs-campus-1.jpg") left top / 50% 50% no-repeat,
+    url("assets/ibs-campus-2.jpg") right top / 50% 50% no-repeat,
+    url("assets/ibs-campus-3.jpg") left bottom / 50% 50% no-repeat,
+    url("assets/ibs-campus-aerial.jpg") right bottom / 50% 50% no-repeat;
 }
 
 .page-shell {
@@ -42,10 +46,10 @@ body::before {
   margin: 0 auto;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 90% 4%, rgba(252, 209, 22, 0.18), transparent 28%),
-    radial-gradient(ellipse at 5% 90%, rgba(206, 17, 38, 0.08), transparent 32%),
-    repeating-linear-gradient(135deg, rgba(9, 9, 9, 0.025) 0 1px, transparent 1px 18px),
-    linear-gradient(140deg, #fbf6f1, var(--app) 62%, #f2e9e5);
+    radial-gradient(ellipse at 90% 4%, rgba(223, 119, 28, 0.12), transparent 28%),
+    radial-gradient(ellipse at 5% 90%, rgba(32, 135, 55, 0.08), transparent 32%),
+    repeating-linear-gradient(135deg, rgba(36, 35, 121, 0.025) 0 1px, transparent 1px 18px),
+    linear-gradient(140deg, rgba(250, 250, 255, 0.8), rgba(237, 238, 246, 0.8) 62%, rgba(244, 244, 251, 0.8));
 }
 
 .page-shell::before {
@@ -53,9 +57,9 @@ body::before {
   position: absolute;
   z-index: 2;
   inset: 10px;
-  border: 2px solid rgba(206, 17, 38, 0.34);
+  border: 2px solid rgba(36, 35, 121, 0.3);
   border-radius: 20px;
-  box-shadow: inset 0 0 0 4px rgba(252, 209, 22, 0.18);
+  box-shadow: inset 0 0 0 4px rgba(32, 135, 55, 0.14);
   pointer-events: none;
 }
 
@@ -82,35 +86,31 @@ button, input, textarea { font: inherit; color: inherit; }
   min-width: 0;
 }
 
-.png-flag {
-  width: 62px;
-  height: 42px;
-  flex: 0 0 auto;
-  border: 1px solid rgba(9, 9, 9, 0.18);
-  border-radius: 5px;
-  object-fit: cover;
-  box-shadow: 0 5px 14px rgba(30, 20, 20, 0.14);
-}
-
-.bird-emblem {
-  width: 58px;
-  height: 40px;
-  flex: 0 0 auto;
-  border: 1px solid rgba(9, 9, 9, 0.12);
-  border-radius: 6px;
-  object-fit: cover;
-  object-position: center 28%;
-  box-shadow: 0 2px 8px rgba(9, 9, 9, 0.12);
-}
-
 .brand { min-width: 0; }
-.brand .eyebrow { color: var(--png-red); }
+.brand-logo-link {
+  display: block;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+.ibsu-logo {
+  display: block;
+  width: 148px;
+  max-width: 20vw;
+  height: auto;
+}
 .brand-tagline {
   margin: 6px 0 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
 }
+.image-credit {
+  padding: 0 28px 18px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.image-credit a { color: inherit; }
 
 .eyebrow {
   margin: 0 0 4px;
@@ -174,7 +174,7 @@ h1 {
 
 .ghost { background: #fff; border: 1px solid var(--line); }
 
-.primary { background: var(--ink); color: #fffdf8; }
+.primary { background: var(--ibsu-navy); color: #fff; }
 
 .workspace {
   display: grid;
@@ -208,7 +208,7 @@ h1 {
   gap: 5px;
   margin-top: 10px;
   padding: 14px;
-  border: 1px dashed #c7aaa2;
+  border: 1px dashed var(--line);
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.78);
   color: var(--ink);
@@ -219,15 +219,15 @@ h1 {
 .resume-upload:focus-within {
   border-color: var(--accent);
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(206, 17, 38, 0.08);
+  box-shadow: 0 0 0 3px rgba(36, 35, 121, 0.08);
 }
 .resume-upload .upload-title { font-size: 13px; font-weight: 750; }
 .resume-upload .upload-formats { color: var(--muted); font-size: 12px; }
 .resume-upload input { margin-top: 4px; padding: 7px; background: #fff; font-size: 12px; }
 .import-privacy { margin-top: 8px; }
 .import-status { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
-.import-status.is-error { color: #8a2c20; font-weight: 650; }
-.import-status.is-success { color: #245c3b; font-weight: 650; }
+.import-status.is-error { color: var(--ibsu-red); font-weight: 650; }
+.import-status.is-success { color: var(--ibsu-green); font-weight: 650; }
 .imported-sections-list { display: grid; gap: 10px; margin-top: 12px; }
 .imported-section-entry {
   padding: 10px;
@@ -295,7 +295,7 @@ h1 {
 }
 .check-state {
   min-width: 34px;
-  color: #8a3b2c;
+  color: var(--ibsu-red);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -349,7 +349,7 @@ textarea { resize: vertical; }
 
 .remove {
   margin-top: 8px;
-  color: #8a3b2c;
+  color: var(--ibsu-red);
   font-size: 13px;
 }
 
@@ -367,12 +367,12 @@ textarea { resize: vertical; }
   margin-bottom: 14px;
 }
 .preview-heading .eyebrow { margin-bottom: 5px; }
-.price-tag {
+.access-tag {
   flex: 0 0 auto;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fffdf8;
+  background: #fff;
   font-weight: 700;
 }
 .preview-grid {
@@ -387,12 +387,12 @@ textarea { resize: vertical; }
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #fff;
-  box-shadow: 0 8px 24px rgba(40, 32, 18, 0.06);
+  box-shadow: 0 8px 24px rgba(36, 35, 121, 0.06);
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 .preview-option:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 30px rgba(40, 32, 18, 0.12);
+  box-shadow: 0 14px 30px rgba(36, 35, 121, 0.12);
 }
 .preview-option.is-selected {
   border-color: var(--accent);
@@ -402,7 +402,7 @@ textarea { resize: vertical; }
   position: relative;
   height: 520px;
   overflow: hidden;
-  background: #e9e6df;
+  background: #e9eaf2;
 }
 .paper-frame .paper {
   position: absolute;
@@ -413,7 +413,7 @@ textarea { resize: vertical; }
   margin: 0;
   transform: translateX(-50%) scale(var(--preview-scale, .46));
   transform-origin: top center;
-  box-shadow: 0 4px 18px rgba(40, 32, 18, 0.16);
+  box-shadow: 0 4px 18px rgba(36, 35, 121, 0.16);
 }
 .option-heading {
   min-height: 86px;
@@ -450,7 +450,7 @@ textarea { resize: vertical; }
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fffdf8;
+  background: #fff;
 }
 .download-panel p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .download-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -475,11 +475,11 @@ textarea { resize: vertical; }
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: #dfe2df;
+  background: #eef0f6;
   color: var(--ink);
   box-shadow: var(--shadow);
 }
-.template-modal::backdrop { background: rgba(26, 25, 22, 0.42); }
+.template-modal::backdrop { background: rgba(36, 35, 121, 0.42); }
 .template-modal-header {
   position: relative;
   display: flex;
@@ -498,7 +498,7 @@ textarea { resize: vertical; }
   gap: 8px;
   min-height: 58px;
   padding: 10px 16px;
-  background: #f7f3ea;
+  background: #f5f5fb;
   border-bottom: 1px solid var(--line);
 }
 .template-modal-toolbar #template-modal-status {
@@ -516,7 +516,7 @@ textarea { resize: vertical; }
   width: 210mm;
   min-height: 297mm;
   margin: 0 auto;
-  box-shadow: 0 12px 34px rgba(40, 32, 18, 0.22);
+  box-shadow: 0 12px 34px rgba(36, 35, 121, 0.22);
 }
 
 .paper {
@@ -526,13 +526,13 @@ textarea { resize: vertical; }
   background: var(--paper);
   color: #1a1a1a;
   padding: 12mm 10mm;
-  box-shadow: inset 0 0 0 1px rgba(45, 37, 26, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(36, 35, 121, 0.035);
 }
 
 .paper h2, .paper h3, .paper p { margin: 0; }
 .paper a { color: inherit; text-decoration: none; }
 
-.muted { color: #666; }
+.muted { color: var(--muted); }
 .section { margin-top: 16px; }
 .imported-content p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .imported-content p:last-child { margin-bottom: 0; }
@@ -546,8 +546,8 @@ textarea { resize: vertical; }
   gap: 12px;
 }
 .imported-resume-heading strong { min-width: 0; overflow-wrap: anywhere; }
-.imported-resume-heading span { flex: 0 0 auto; color: #444; font-size: 12px; white-space: nowrap; }
-.imported-resume-details { margin: 3px 0 0; color: #555; font-size: 12px; }
+.imported-resume-heading span { flex: 0 0 auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.imported-resume-details { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
 .imported-resume-highlights { margin-top: 4px; }
 .imported-education-heading {
   display: flex;
@@ -556,8 +556,8 @@ textarea { resize: vertical; }
   gap: 12px;
 }
 .imported-education-heading strong { min-width: 0; overflow-wrap: anywhere; }
-.imported-education-heading span { flex: 0 0 auto; color: #444; font-size: 12px; }
-.imported-education-entry p { margin: 3px 0 0; color: #444; font-size: 12px; line-height: 1.4; }
+.imported-education-heading span { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.imported-education-entry p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .imported-reference-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -567,9 +567,9 @@ textarea { resize: vertical; }
 .imported-reference-card {
   min-width: 0;
   padding: 8px;
-  border: 1px solid #dedbd4;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f7f5ef;
+  background: #f5f5fb;
   font-size: 12px;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -593,7 +593,7 @@ textarea { resize: vertical; }
 }
 .job-top strong, .edu-top strong { font-size: 15px; }
 .dates { color: #444; white-space: nowrap; font-size: 13px; }
-.project-link { margin-top: 3px !important; color: #5e584f; font-size: 10pt; overflow-wrap: anywhere; }
+.project-link { margin-top: 3px !important; color: var(--muted); font-size: 10pt; overflow-wrap: anywhere; }
 .compact-list { margin-top: 0; }
 ul { margin: 6px 0 0; padding-left: 18px; }
 li { margin: 2px 0; }
@@ -613,7 +613,7 @@ li { margin: 2px 0; }
   border-radius: 50%;
   object-fit: cover;
   object-position: center 30%;
-  background: #ece7de;
+  background: #ececf4;
 }
 
 .template-ats {
@@ -637,7 +637,7 @@ li { margin: 2px 0; }
 .template-modern .modern-layout { display: grid; grid-template-columns: 30% 1fr; min-height: 297mm; }
 .template-modern .side {
   background: var(--accent);
-  color: #f4efe6;
+  color: #f4f4fb;
   padding: 14mm 7mm;
 }
 .template-modern .main { padding: 14mm 9mm; }
@@ -645,15 +645,15 @@ li { margin: 2px 0; }
 .template-modern .demo-portrait {
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, #fcd116, #ce1126 58%, #090909);
+  background: linear-gradient(145deg, var(--ibsu-green), var(--ibsu-navy) 58%, var(--ibsu-orange));
   color: #fff;
   font-size: 22px;
   font-weight: 800;
   letter-spacing: 0.06em;
 }
 .template-modern .name { font-size: 27px; letter-spacing: -0.035em; line-height: 1.06; }
-.template-modern .side-headline { margin-top: 5px; color: #d7e8df; font-size: 12px; line-height: 1.4; }
-.template-modern .side h3 { color: #f4efe6; border: 0; letter-spacing: 0.12em; }
+.template-modern .side-headline { margin-top: 5px; color: #d9efdf; font-size: 12px; line-height: 1.4; }
+.template-modern .side h3 { color: #f4f4fb; border: 0; letter-spacing: 0.12em; }
 .template-modern .side .section { margin-top: 14mm; }
 .template-modern .side .section h3 { border-bottom: 1px solid rgba(255, 255, 255, 0.3); padding-bottom: 4px; }
 .template-modern .side p, .template-modern .side li { font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -680,19 +680,19 @@ li { margin: 2px 0; }
   gap: 12mm;
   padding: 10mm 8mm;
   border-top: 3px solid var(--accent);
-  background: #f7f5ef;
+  background: #f5f5fb;
   text-align: center;
 }
 .template-executive .executive-header.has-photo { justify-content: space-between; text-align: left; }
 .template-executive .executive-identity { min-width: 0; }
 .template-executive .executive-photo { width: 34mm; height: 34mm; border-color: white; box-shadow: 0 0 0 1px var(--accent); }
-.template-executive .name { color: #23364d; font-size: 30px; letter-spacing: .025em; }
+.template-executive .name { color: var(--ibsu-navy); font-size: 30px; letter-spacing: .025em; }
 .template-executive .headline { margin-top: 5px; color: var(--accent); font-size: 15px; }
 .template-executive .contact { margin-top: 8px; font-family: Arial, sans-serif; font-size: 10px; }
-.template-executive .executive-rule { height: 1px; margin: 12mm 0 8mm; background: #c9c4b8; }
+.template-executive .executive-rule { height: 1px; margin: 12mm 0 8mm; background: var(--line); }
 .template-executive .section { margin-top: 10mm; }
 .template-executive .section h3 {
-  color: #23364d;
+  color: var(--ibsu-navy);
   border-bottom: 1px solid var(--accent);
   padding-bottom: 4px;
   font-family: Arial, sans-serif;
@@ -716,7 +716,7 @@ li { margin: 2px 0; }
 .template-creative .creative-header .contact { margin-top: 10px; color: #fff; font-size: 10px; }
 .template-creative .creative-photo { width: 35mm; height: 35mm; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 5px 16px rgba(0, 0, 0, 0.18); }
 .template-creative .creative-layout { display: grid; grid-template-columns: 30% 1fr; }
-.template-creative .creative-side { padding: 14mm 7mm; background: #f0eee8; }
+.template-creative .creative-side { padding: 14mm 7mm; background: #f0f0f7; }
 .template-creative .creative-main { padding: 14mm 9mm; }
 .template-creative .creative-side h3 { color: var(--accent); }
 .template-creative .creative-side li { overflow-wrap: anywhere; }
@@ -754,8 +754,7 @@ li { margin: 2px 0; }
   .template-modal-toolbar #template-modal-status { order: 3; flex-basis: 100%; text-align: left; }
   .template-modal-body { height: calc(100% - 150px); padding: 12px; }
   .brand-lockup { align-items: flex-start; gap: 12px; }
-  .png-flag { width: 48px; height: 32px; }
-  .bird-emblem { width: 40px; height: 30px; }
+  .ibsu-logo { width: 88px; max-width: 25vw; }
   .brand-tagline { font-size: 12px; }
 }
 
@@ -787,6 +786,7 @@ li { margin: 2px 0; }
   .page-shell { background: none; }
   .page-shell::before { display: none; }
   .app-bar, .editor, .preview-heading, .option-heading, .download-panel { display: none !important; }
+  .image-credit { display: none !important; }
   .workspace, .preview-pane, .preview-grid { display: block; padding: 0; overflow: visible; min-height: 0; }
   .preview-option:not(.is-selected) { display: none !important; }
   .preview-option.is-selected { border: 0; box-shadow: none; }
