@@ -852,16 +852,6 @@ function combinedSection(title, key, body) {
   return `${importedSectionHtml(key)}${section(title, body)}`;
 }
 
-function additionalImportedSectionsHtml() {
-  return state.importedSections
-    .filter((importedSection) => importedSection.key === "other" && importedSection.content.trim())
-    .map((importedSection) => {
-      const title = importedSection.title.trim() || "Additional Information";
-      return section(esc(title), `<div class="imported-content">${importedContentHtml(importedSection.content)}</div>`);
-    })
-    .join("");
-}
-
 function experienceHtml() {
   return state.experience.map((job) => {
     const bullets = lines(job.bullets);
@@ -973,7 +963,6 @@ function renderPreview() {
   const certificationsBlock = combinedSection("Certifications & Training", "certifications", certifications);
   const referencesBlock = combinedSection("References", "references", references);
   const languagesBlock = combinedSection("Languages", "languages", languages);
-  const additionalSections = additionalImportedSectionsHtml();
   const skillsBlock = section(
     "Skills",
     skills.length ? `<p>${esc(skills.join(", "))}</p>` : ""
@@ -995,7 +984,7 @@ function renderPreview() {
     return;
   }
 
-  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}${additionalSections}`;
+  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}`;
   const modernPhoto = photoMarkup(profile, "modern-photo") || (
     state.showDemoPortrait
       ? '<div class="profile-photo modern-photo demo-portrait" role="img" aria-label="Example portrait placeholder">MK</div>'
@@ -1021,7 +1010,6 @@ function renderPreview() {
         ${educationBlock}
         ${certificationsBlock}
         ${referencesBlock}
-        ${additionalSections}
       </div>
     </div>
   `;
@@ -1035,7 +1023,7 @@ function renderPreview() {
       ${photoMarkup(profile, "executive-photo")}
     </div>
     <div class="executive-rule"></div>
-    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}${additionalSections}
+    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}
   `;
   papers.creative.innerHTML = `
     <header class="creative-header">
@@ -1048,7 +1036,7 @@ function renderPreview() {
     </header>
     <div class="creative-layout">
       <aside class="creative-side">${section("Skills", sideSkills)}${languagesBlock}</aside>
-      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}${additionalSections}</div>
+      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}</div>
     </div>
   `;
   updateResumeChecklist();
