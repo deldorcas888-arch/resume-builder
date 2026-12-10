@@ -33,7 +33,10 @@ const templateModalTitle = document.querySelector("#template-modal-title");
 const templateModalPaper = document.querySelector("#template-modal-paper");
 const templateModalStatus = document.querySelector("#template-modal-status");
 const downloadStatus = document.querySelector("#download-status");
-const documentTypeInput = document.querySelector("#document-type");
+const documentTypeInputs = Array.from(document.querySelectorAll("input[name='document-type']"));
+const resumeModeControl = document.querySelector("#resume-mode-control");
+const resumeModeInput = document.querySelector("#resume-mode");
+const documentFormatStatus = document.querySelector("#document-format-status");
 const pageLengthStatus = document.querySelector("#page-length-status");
 const printButton = document.querySelector("#print");
 const modalPrintButton = document.querySelector("#modal-print");
@@ -69,6 +72,8 @@ function blankState() {
   return {
     template: "ats",
     accent: DEFAULT_ACCENT,
+    documentType: "resume",
+    resumeMode: "targeted",
     showDemoPortrait: false,
     profile: {
       fullName: "",
@@ -509,7 +514,9 @@ function clearResumeDraft(status) {
   photoImportVersion += 1;
   photoInput.value = "";
   photoInput.disabled = false;
-  documentTypeInput.value = "resume";
+  state.documentType = "resume";
+  state.resumeMode = "targeted";
+  syncDocumentFormatControls();
   document.querySelector("#job-description").value = "";
   state = blankState();
   resumeImportStatus.textContent = "Import a PDF or DOCX to begin. Extracted text stays in memory only.";
@@ -518,6 +525,7 @@ function clearResumeDraft(status) {
   renderLists();
   renderPreview();
   updateKeywordSuggestions();
+  syncDocumentFormatControls();
   templateModal.close();
   templateModalPaper.replaceChildren();
   downloadStatus.textContent = legacyStorageClearFailed
@@ -859,10 +867,27 @@ function combinedSection(title, key, body) {
   return `${importedSectionHtml(key)}${section(title, body)}`;
 }
 
+function syncDocumentFormatControls() {
+  for (const input of documentTypeInputs) {
+    input.checked = input.value === state.documentType;
+  }
+  resumeModeControl.hidden = state.documentType !== "resume";
+  resumeModeInput.value = state.resumeMode;
+  documentFormatStatus.textContent = state.documentType === "cv"
+    ? "CV selected: include detailed education, full work history, research, projects, certifications, awards, publications, languages, and references."
+    : state.resumeMode === "targeted"
+      ? "Targeted resume: keep the summary, skills, and achievements relevant to one specific role."
+      : "General resume: present a broader summary of your strongest transferable skills and experience.";
+  updatePageLengthGuidance();
+  renderPreview();
+}
+
 function updatePageLengthGuidance() {
-  const { minPages, maxPages, label } = documentTypeInput.value === "cv"
+  const { minPages, maxPages, label } = state.documentType === "cv"
     ? { minPages: 2, maxPages: 3, label: "CV" }
-    : { minPages: 1, maxPages: 2, label: "Resume" };
+    : state.resumeMode === "targeted"
+      ? { minPages: 1, maxPages: 2, label: "Targeted resume" }
+      : { minPages: 1, maxPages: 2, label: "General resume" };
   const hasContent = Boolean(
     state.profile.fullName || state.profile.headline || contactLine(state.profile) ||
     state.profile.summary || state.skills.trim() ||
@@ -995,6 +1020,7 @@ function renderPreview() {
   const references = referencesHtml();
   const languages = languagesHtml();
   const contact = contactLine(profile);
+  const isCv = state.documentType === "cv";
   const hasImportedContent = state.importedSections.some((importedSection) => importedSection.content.trim());
   const hasContent = profile.fullName || profile.headline || contact || summary || experience || projects || education || certifications || references || languages || skills.length || hasImportedContent;
 
@@ -1005,6 +1031,7 @@ function renderPreview() {
   const certificationsBlock = combinedSection("Certifications & Training", "certifications", certifications);
   const referencesBlock = combinedSection("References", "references", references);
   const languagesBlock = combinedSection("Languages", "languages", languages);
+  const resumeReferencesBlock = isCv ? referencesBlock : "";
   const skillsBlock = section(
     "Skills",
     skills.length ? `<p>${esc(skills.join(", "))}</p>` : ""
@@ -1027,7 +1054,7 @@ function renderPreview() {
     return;
   }
 
-  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}`;
+  papers.ats.innerHTML = `${head}${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${resumeReferencesBlock}`;
   const modernPhoto = photoMarkup(profile, "modern-photo") || (
     state.showDemoPortrait
       ? '<div class="profile-photo modern-photo demo-portrait" role="img" aria-label="Example portrait placeholder">MK</div>'
@@ -1052,7 +1079,7 @@ function renderPreview() {
         ${projectsBlock}
         ${educationBlock}
         ${certificationsBlock}
-        ${referencesBlock}
+        ${resumeReferencesBlock}
       </div>
     </div>
   `;
@@ -1066,7 +1093,7 @@ function renderPreview() {
       ${photoMarkup(profile, "executive-photo")}
     </div>
     <div class="executive-rule"></div>
-    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${referencesBlock}
+    ${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${skillsBlock}${languagesBlock}${resumeReferencesBlock}
   `;
   papers.creative.innerHTML = `
     <header class="creative-header">
@@ -1079,7 +1106,7 @@ function renderPreview() {
     </header>
     <div class="creative-layout">
       <aside class="creative-side">${section("Skills", sideSkills)}${languagesBlock}</aside>
-      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${referencesBlock}</div>
+      <div class="creative-main">${summaryBlock}${experienceBlock}${projectsBlock}${educationBlock}${certificationsBlock}${resumeReferencesBlock}</div>
     </div>
   `;
   updatePageLengthGuidance();
@@ -1307,7 +1334,17 @@ document.querySelector("#add-language").addEventListener("click", () => {
 });
 
 document.querySelector("#job-description").addEventListener("input", updateKeywordSuggestions);
-documentTypeInput.addEventListener("change", updatePageLengthGuidance);
+for (const input of documentTypeInputs) {
+  input.addEventListener("change", () => {
+    if (!input.checked) return;
+    state.documentType = input.value;
+    syncDocumentFormatControls();
+  });
+}
+resumeModeInput.addEventListener("change", () => {
+  state.resumeMode = resumeModeInput.value;
+  syncDocumentFormatControls();
+});
 
 resumeUpload.addEventListener("change", async () => {
   const file = resumeUpload.files[0];
@@ -1357,6 +1394,8 @@ resumeUpload.addEventListener("change", async () => {
     const importedState = blankState();
     importedState.template = state.template;
     importedState.accent = state.accent;
+    importedState.documentType = state.documentType;
+    importedState.resumeMode = state.resumeMode;
     importedState.profile = parsed.profile;
     importedState.skills = parsed.skills;
     importedState.importedSections = parsed.importedSections;
@@ -1453,6 +1492,7 @@ document.querySelector("#example").addEventListener("click", () => {
   renderLists();
   renderPreview();
   updateKeywordSuggestions();
+  syncDocumentFormatControls();
 });
 
 document.querySelector("#reset").addEventListener("click", () => {
@@ -1487,6 +1527,7 @@ fillProfile();
 renderLists();
 renderPreview();
 updateKeywordSuggestions();
+syncDocumentFormatControls();
 const previewObserver = new ResizeObserver(resizePaperPreviews);
 for (const paper of Object.values(papers)) {
   previewObserver.observe(paper.parentElement);

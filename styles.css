@@ -506,6 +506,78 @@ textarea { resize: vertical; }
   color: var(--ink);
   font: inherit;
 }
+.document-format-control {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.document-format-control legend {
+  margin-bottom: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.document-format-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(140px, 1fr));
+  gap: 8px;
+  max-width: 420px;
+}
+.document-format-options label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: white;
+  cursor: pointer;
+}
+.document-format-options label:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(36, 35, 121, 0.08);
+}
+.document-format-options input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.document-format-options span {
+  display: grid;
+  line-height: 1.25;
+}
+.document-format-options small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.resume-mode-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.resume-mode-control select {
+  min-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.resume-mode-control[hidden] { display: none; }
+.document-format-status {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .download-panel .page-length-status { color: var(--ibsu-green); font-weight: 650; }
 .download-panel .page-length-status.is-warning { color: var(--ibsu-red); }
 .download-panel .page-length-note { font-size: 11px; }
@@ -831,6 +903,9 @@ li { margin: 2px 0; }
   .preview-grid { grid-template-columns: 1fr; }
   .preview-heading { align-items: flex-start; flex-direction: column; padding: 18px; }
   .download-panel { align-items: stretch; flex-direction: column; padding: 18px; }
+  .document-format-options { grid-template-columns: 1fr 1fr; max-width: none; }
+  .resume-mode-control { align-items: stretch; flex-direction: column; }
+  .resume-mode-control select { width: 100%; min-width: 0; }
   .download-actions { justify-content: flex-start; }
   .download-actions button { width: 100%; }
   .preview-heading h2 { font-size: 18px; }
