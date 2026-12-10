@@ -192,6 +192,8 @@ function exampleState(template = state.template || "ats") {
   return {
     template,
     accent: state.accent || DEFAULT_ACCENT,
+    documentType: state.documentType || "resume",
+    resumeMode: state.resumeMode || "targeted",
     showDemoPortrait: true,
     profile: {
       fullName: "Miriam Kila",
@@ -555,6 +557,14 @@ function skillList(value) {
     .filter(Boolean);
 }
 
+function conciseText(value, wordLimit) {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const words = text.split(" ");
+  if (words.length <= wordLimit) return text;
+  return `${words.slice(0, wordLimit).join(" ").replace(/[,:;]+$/, "")}...`;
+}
+
 function contactLine(profile) {
   return [profile.email, profile.phone, profile.location, profile.website]
     .map((part) => part.trim())
@@ -709,8 +719,10 @@ function importedEducationHtml(content) {
   if (!starts.length) return importedContentHtml(content);
 
   const leading = lines.slice(0, starts[0]).join("\n");
-  const entries = starts.map((start, index) => {
-    const end = starts[index + 1] ?? lines.length;
+  const displayedStarts = state.documentType === "resume" ? starts.slice(0, 3) : starts;
+  const entries = displayedStarts.map((start, index) => {
+    const originalIndex = starts.indexOf(start);
+    const end = starts[originalIndex + 1] ?? lines.length;
     const entryLines = lines.slice(start, end);
     const schoolLine = entryLines.shift();
     let dates = schoolLine.match(datePattern)?.[0] || "";
@@ -771,15 +783,25 @@ function importedResumeEntriesHtml(content) {
     }
   }
 
-  if (!entries.length) return importedContentHtml(content);
+  if (!entries.length) {
+    if (state.documentType === "resume") {
+      const shortContent = lines.slice(0, 12).join("\n");
+      return importedContentHtml(shortContent);
+    }
+    return importedContentHtml(content);
+  }
   const leadingContent = leading.length ? importedContentHtml(leading.join("\n")) : "";
-  const entryContent = entries.map((entry) => `
+  const displayedEntries = state.documentType === "resume" ? entries.slice(0, 4) : entries;
+  const entryContent = displayedEntries.map((entry) => {
+    const highlights = state.documentType === "resume" ? entry.highlights.slice(0, 3) : entry.highlights;
+    const details = state.documentType === "resume" ? entry.details.slice(0, 2) : entry.details;
+    return `
     <article class="imported-resume-entry">
       <div class="imported-resume-heading"><strong>${esc(entry.title || "Experience")}</strong><span>${esc(entry.dates)}</span></div>
-      ${entry.details.length ? `<p class="imported-resume-details">${entry.details.map(esc).join(" · ")}</p>` : ""}
-      ${entry.highlights.length ? `<ul class="imported-resume-highlights">${entry.highlights.map((highlight) => `<li>${esc(highlight)}</li>`).join("")}</ul>` : ""}
+      ${details.length ? `<p class="imported-resume-details">${details.map(esc).join(" · ")}</p>` : ""}
+      ${highlights.length ? `<ul class="imported-resume-highlights">${highlights.map((highlight) => `<li>${esc(conciseText(highlight, 24))}</li>`).join("")}</ul>` : ""}
     </article>
-  `).join("");
+  `}).join("");
   return `${leadingContent}${entryContent}`;
 }
 
@@ -851,13 +873,18 @@ function importedSectionHtml(key) {
     .filter((importedSection) => importedSection.key === key && importedSection.content.trim())
     .map((importedSection) => {
       const title = importedSection.title.trim() || IMPORTED_SECTION_TITLES[key] || "Additional Information";
-      const content = key === "education"
+      let content = key === "education"
         ? importedEducationHtml(importedSection.content)
         : key === "references"
           ? importedReferencesHtml(importedSection.content)
           : key === "experience" || key === "projects"
             ? importedResumeEntriesHtml(importedSection.content)
           : `<div class="imported-content">${importedContentHtml(importedSection.content)}</div>`;
+      if (state.documentType === "resume" && ["other", "certifications", "languages"].includes(key)) {
+        const limit = key === "languages" ? 6 : 8;
+        const lines = importedSection.content.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, limit);
+        content = `<div class="imported-content">${importedContentHtml(lines.join("\n"))}</div>`;
+      }
       return section(esc(title), content);
     })
     .join("");
@@ -874,10 +901,10 @@ function syncDocumentFormatControls() {
   resumeModeControl.hidden = state.documentType !== "resume";
   resumeModeInput.value = state.resumeMode;
   documentFormatStatus.textContent = state.documentType === "cv"
-    ? "CV selected: include detailed education, full work history, research, projects, certifications, awards, publications, languages, and references."
+    ? "CV selected: the full, detailed record is preserved, with a target length of 2–3 pages."
     : state.resumeMode === "targeted"
-      ? "Targeted resume: keep the summary, skills, and achievements relevant to one specific role."
-      : "General resume: present a broader summary of your strongest transferable skills and experience.";
+      ? "Targeted resume: the upload is condensed for one role, ideally 1 page or 2 when necessary."
+      : "General resume: the upload is condensed across transferable skills, ideally 1 page or 2 when necessary.";
   updatePageLengthGuidance();
   renderPreview();
 }
@@ -920,8 +947,12 @@ function updatePageLengthGuidance() {
 }
 
 function experienceHtml() {
-  return state.experience.map((job) => {
-    const bullets = lines(job.bullets);
+  const entries = state.documentType === "resume" ? state.experience.slice(0, 4) : state.experience;
+  return entries.map((job) => {
+    const allBullets = lines(job.bullets);
+    const bullets = state.documentType === "resume"
+      ? allBullets.slice(0, 3).map((bullet) => conciseText(bullet, 24))
+      : allBullets;
     const where = [job.company, job.location].filter(Boolean).join(", ");
     const dates = [job.start, job.end].filter(Boolean).join(" – ");
     if (!job.role && !where && !dates && bullets.length === 0) return "";
@@ -941,7 +972,8 @@ function experienceHtml() {
 }
 
 function educationHtml() {
-  return state.education.map((school) => {
+  const entries = state.documentType === "resume" ? state.education.slice(0, 3) : state.education;
+  return entries.map((school) => {
     const dates = [school.start, school.end].filter(Boolean).join(" – ");
     if (!school.school && !school.credential && !dates && !school.detail) return "";
     return `
@@ -960,7 +992,8 @@ function educationHtml() {
 }
 
 function projectsHtml() {
-  return state.projects.map((project) => {
+  const entries = state.documentType === "resume" ? state.projects.slice(0, 3) : state.projects;
+  return entries.map((project) => {
     if (!project.name && !project.date && !project.link && !project.details) return "";
     return `
       <article class="job">
@@ -969,14 +1002,15 @@ function projectsHtml() {
           ${project.date ? `<div class="dates">${esc(project.date)}</div>` : ""}
         </div>
         ${project.link ? `<p class="project-link">${esc(project.link)}</p>` : ""}
-        ${project.details ? `<p>${esc(project.details)}</p>` : ""}
+        ${project.details ? `<p>${esc(state.documentType === "resume" ? conciseText(project.details, 35) : project.details)}</p>` : ""}
       </article>
     `;
   }).join("");
 }
 
 function certificationsHtml() {
-  const entries = state.certifications
+  const certificates = state.documentType === "resume" ? state.certifications.slice(0, 8) : state.certifications;
+  const entries = certificates
     .filter((item) => item.title || item.issuer || item.date)
     .map((item) => `
       <li><strong>${esc(item.title || "Certification")}</strong>${item.issuer ? ` — ${esc(item.issuer)}` : ""}${item.date ? ` (${esc(item.date)})` : ""}</li>
@@ -985,7 +1019,8 @@ function certificationsHtml() {
 }
 
 function languagesHtml() {
-  const entries = state.languages
+  const languageEntries = state.documentType === "resume" ? state.languages.slice(0, 6) : state.languages;
+  const entries = languageEntries
     .filter((item) => item.name || item.proficiency)
     .map((item) => `<li><strong>${esc(item.name || "Language")}</strong>${item.proficiency ? ` — ${esc(item.proficiency)}` : ""}</li>`);
   return entries.length ? `<ul class="compact-list">${entries.join("")}</ul>` : "";
@@ -1011,8 +1046,13 @@ function referencesHtml() {
 function renderPreview() {
   const profile = state.profile;
   const name = profile.fullName.trim() || "Your name";
-  const skills = skillList(state.skills);
-  const summary = profile.summary.trim();
+  const allSkills = skillList(state.skills);
+  const skills = state.documentType === "resume"
+    ? allSkills.slice(0, state.resumeMode === "targeted" ? 12 : 16)
+    : allSkills;
+  const summary = state.documentType === "resume"
+    ? conciseText(profile.summary, state.resumeMode === "targeted" ? 45 : 55)
+    : profile.summary.trim();
   const experience = experienceHtml();
   const projects = projectsHtml();
   const education = educationHtml();
@@ -1406,7 +1446,10 @@ resumeUpload.addEventListener("change", async () => {
     renderPreview();
     updateKeywordSuggestions();
     const sectionCount = parsed.importedSections.length + (parsed.profile.summary ? 1 : 0) + (parsed.skills ? 1 : 0);
-    resumeImportStatus.textContent = `Imported ${file.name}. ${sectionCount} sections found. Review the extracted text below and check each template preview.`;
+    const formatMessage = state.documentType === "cv"
+      ? "Formatted as a detailed CV; the preview retains the full record and targets 2–3 pages."
+      : `Formatted as a concise ${state.resumeMode} resume; the preview targets 1–2 pages.`;
+    resumeImportStatus.textContent = `Imported ${file.name}. ${sectionCount} sections found. ${formatMessage} Review the extracted text below and check each template preview.`;
     resumeImportStatus.className = "import-status is-success";
     importedSectionsList.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (error) {
